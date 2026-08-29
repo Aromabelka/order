@@ -4,6 +4,10 @@
  * Инструкция по публикации — в apps-script/README.md.
  */
 
+/** Меняется при каждой правке скрипта. Видно по адресу /exec — так проверяется,
+ *  что развёрнута свежая версия, а не предыдущая. */
+var SCRIPT_VERSION = 4;
+
 var SHEET_ORDERS = 'Заказы';
 var SHEET_ITEMS  = 'Позиции';
 var SHEET_PRICES = 'Прайс';
@@ -102,7 +106,12 @@ function doPost(e) {
  */
 function doGet() {
   try {
-    return json({ ok: true, message: 'Приём заказов работает', prices: readPrices() });
+    return json({
+      ok: true,
+      version: SCRIPT_VERSION,
+      message: 'Приём заказов работает',
+      prices: readPrices()
+    });
   } catch (err) {
     return json({ ok: false, error: String(err) });
   }
