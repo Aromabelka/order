@@ -6,7 +6,12 @@
 
 /** Меняется при каждой правке скрипта. Видно по адресу /exec — так проверяется,
  *  что развёрнута свежая версия, а не предыдущая. */
-var SCRIPT_VERSION = 8;
+var SCRIPT_VERSION = 9;
+
+/** Имя отправителя в письме с подтверждением. Адрес — тот аккаунт Google,
+ *  из-под которого развёрнут скрипт: на него же придут ответы покупателей. */
+var MAIL_FROM_NAME = 'Совместный заказ dōTERRA';
+var MAIL_CONTACT   = '@Dr_Vilitkevich';
 
 /** Номер первого заказа. Дальше нумерация идёт от самого большого номера в таблице. */
 var FIRST_ORDER_NUMBER = 378;
@@ -101,12 +106,84 @@ function doPost(e) {
       items_.getRange(row, COL_ITEM_ADDRESS).setFormula(orderLookup(row, COL_ORDER_ADDRESS));
     });
 
+    // Письмо — дело десятое: если почта откажет, заказ всё равно уже записан.
+    try {
+      sendConfirmation(orderId, c, items, order.total || 0);
+    } catch (mailErr) {
+      console.error('Письмо не ушло: ' + mailErr);
+    }
+
     return json({ ok: true, orderId: orderId });
   } catch (err) {
     return json({ ok: false, error: String(err) });
   } finally {
     lock.releaseLock();
   }
+}
+
+/** Письмо покупателю: что заказано, на какую сумму и куда везём. */
+function sendConfirmation(orderId, c, items, total) {
+  if (!c.email) return;
+
+  var rows = items.map(function (i) {
+    return '<tr>' +
+      '<td style="padding:8px 0;border-bottom:1px solid #e7e1d8">' + esc(i.name) + '</td>' +
+      '<td style="padding:8px 12px;border-bottom:1px solid #e7e1d8;text-align:center;white-space:nowrap">' + i.qty + ' шт.</td>' +
+      '<td style="padding:8px 0;border-bottom:1px solid #e7e1d8;text-align:right;white-space:nowrap">' + money(i.sum) + '</td>' +
+      '</tr>';
+  }).join('');
+
+  var details = [
+    ['Телефон', c.phone],
+    ['Телеграм', c.telegram],
+    ['Адрес доставки', c.address],
+    ['Пункт СДЭК', c.cdek],
+    ['Комментарий', c.comment]
+  ].filter(function (p) {
+    return p[1];
+  }).map(function (p) {
+    return '<tr>' +
+      '<td style="padding:3px 16px 3px 0;color:#6f6a61;vertical-align:top">' + p[0] + '</td>' +
+      '<td style="padding:3px 0">' + esc(p[1]) + '</td>' +
+      '</tr>';
+  }).join('');
+
+  var html =
+    '<div style="font:15px/1.5 -apple-system,Segoe UI,Roboto,Arial,sans-serif;color:#2c2a26;max-width:560px">' +
+      '<p>' + esc(c.name) + ', здравствуйте!</p>' +
+      '<p>Ваш заказ <b>№' + orderId + '</b> в совместном заказе dōTERRA принят. ' +
+        'Я свяжусь с вами для уточнения способа оплаты.</p>' +
+      '<table style="border-collapse:collapse;width:100%;margin:20px 0">' + rows +
+        '<tr>' +
+          '<td style="padding:12px 0;font-weight:700">Итого</td>' +
+          '<td></td>' +
+          '<td style="padding:12px 0;text-align:right;font-weight:700;white-space:nowrap">' + money(total) + '</td>' +
+        '</tr>' +
+      '</table>' +
+      '<p style="color:#6f6a61;font-size:14px">Сумма указана без учёта отправки в ваш город.</p>' +
+      '<table style="border-collapse:collapse;font-size:14px;margin:20px 0">' + details + '</table>' +
+      '<p style="color:#6f6a61;font-size:14px">' +
+        'Если что-то указано неверно, напишите в телеграм ' + esc(MAIL_CONTACT) + ' — поправим.' +
+      '</p>' +
+    '</div>';
+
+  MailApp.sendEmail({
+    to: c.email,
+    name: MAIL_FROM_NAME,
+    subject: 'Заказ №' + orderId + ' принят — совместный заказ dōTERRA',
+    htmlBody: html,
+    body: 'Ваш заказ №' + orderId + ' на сумму ' + money(total) + ' принят. ' +
+          'Я свяжусь с вами для уточнения способа оплаты.'
+  });
+}
+
+function esc(v) {
+  return String(v == null ? '' : v)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+function money(n) {
+  return String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' \u20BD';
 }
 
 /**
