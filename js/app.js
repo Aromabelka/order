@@ -1,0 +1,368 @@
+(function () {
+  "use strict";
+
+  var CART_KEY = "skladchina.cart.v1";
+  var CURRENCY = (window.CONFIG && window.CONFIG.CURRENCY) || "₽";
+  var PRODUCTS = window.PRODUCTS || [];
+  var byId = {};
+  PRODUCTS.forEach(function (p) { byId[p.id] = p; });
+
+  /* ---------------- корзина ---------------- */
+
+  var cart = load();
+
+  function load() {
+    try {
+      var raw = JSON.parse(localStorage.getItem(CART_KEY) || "{}");
+      var clean = {};
+      Object.keys(raw).forEach(function (id) {
+        var qty = parseInt(raw[id], 10);
+        if (byId[id] && qty > 0) clean[id] = qty;   // товары, которых больше нет, отсеиваем
+      });
+      return clean;
+    } catch (e) {
+      return {};
+    }
+  }
+
+  function save() {
+    try { localStorage.setItem(CART_KEY, JSON.stringify(cart)); } catch (e) {}
+  }
+
+  function setQty(id, qty) {
+    qty = Math.max(0, Math.floor(qty) || 0);
+    if (qty) cart[id] = qty; else delete cart[id];
+    save();
+    render();
+  }
+
+  function lines() {
+    return Object.keys(cart).map(function (id) {
+      var p = byId[id];
+      return { id: id, name: p.name, price: p.price, image: p.image, qty: cart[id], sum: p.price * cart[id] };
+    });
+  }
+
+  function total() {
+    return lines().reduce(function (s, l) { return s + l.sum; }, 0);
+  }
+
+  function count() {
+    return lines().reduce(function (s, l) { return s + l.qty; }, 0);
+  }
+
+  /* ---------------- утилиты ---------------- */
+
+  function money(n) {
+    return new Intl.NumberFormat("ru-RU").format(n) + " " + CURRENCY;
+  }
+
+  function plural(n, one, few, many) {
+    var n10 = n % 10, n100 = n % 100;
+    if (n10 === 1 && n100 !== 11) return one;
+    if (n10 >= 2 && n10 <= 4 && (n100 < 10 || n100 >= 20)) return few;
+    return many;
+  }
+
+  function el(tag, cls, text) {
+    var node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text != null) node.textContent = text;
+    return node;
+  }
+
+  function $(sel, root) { return (root || document).querySelector(sel); }
+  function $$(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
+
+  /* ---------------- степпер ---------------- */
+
+  function stepper(id) {
+    var box = el("div", "stepper");
+    var minus = el("button", null, "−");
+    var input = document.createElement("input");
+    var plus = el("button", null, "+");
+
+    minus.type = plus.type = "button";
+    minus.setAttribute("aria-label", "Убрать одну штуку");
+    plus.setAttribute("aria-label", "Добавить одну штуку");
+    input.type = "number";
+    input.min = "0";
+    input.inputMode = "numeric";
+    input.value = cart[id] || 0;
+    input.setAttribute("aria-label", "Количество");
+
+    minus.addEventListener("click", function () { setQty(id, (cart[id] || 0) - 1); });
+    plus.addEventListener("click", function () { setQty(id, (cart[id] || 0) + 1); });
+    input.addEventListener("change", function () { setQty(id, parseInt(input.value, 10)); });
+
+    box.appendChild(minus);
+    box.appendChild(input);
+    box.appendChild(plus);
+    return box;
+  }
+
+  /* ---------------- каталог ---------------- */
+
+  function renderCatalog() {
+    var grid = $("[data-products]");
+    grid.textContent = "";
+
+    if (!PRODUCTS.length) {
+      grid.appendChild(el("p", "empty", "Товары ещё не добавлены."));
+      return;
+    }
+
+    PRODUCTS.forEach(function (p) {
+      var qty = cart[p.id] || 0;
+      var card = el("article", "card" + (qty ? " card--picked" : ""));
+
+      var media = el("div", "card__media");
+      if (p.image) {
+        var img = document.createElement("img");
+        img.src = p.image;
+        img.alt = p.name;
+        img.loading = "lazy";
+        media.appendChild(img);
+      }
+
+      var body = el("div", "card__body");
+      body.appendChild(el("h3", "card__name", p.name));
+      if (p.desc) body.appendChild(el("p", "card__desc", p.desc));
+      body.appendChild(el("div", "card__price", money(p.price)));
+
+      var foot = el("div", "card__foot");
+      if (qty) {
+        foot.appendChild(stepper(p.id));
+        foot.appendChild(el("div", "card__sum muted", money(p.price * qty)));
+      } else {
+        var add = el("button", "btn btn--ghost", "В корзину");
+        add.type = "button";
+        add.addEventListener("click", function () { setQty(p.id, 1); });
+        foot.appendChild(add);
+      }
+
+      card.appendChild(media);
+      card.appendChild(body);
+      card.appendChild(foot);
+      grid.appendChild(card);
+    });
+  }
+
+  /* ---------------- корзина: вид ---------------- */
+
+  function renderCart() {
+    var items = lines();
+    $("[data-cart-empty]").hidden = items.length > 0;
+    $("[data-cart-filled]").hidden = items.length === 0;
+
+    var list = $("[data-cart-list]");
+    list.textContent = "";
+
+    items.forEach(function (l) {
+      var li = el("li", "cart-item");
+
+      var img = document.createElement("img");
+      img.className = "cart-item__img";
+      img.src = l.image || "";
+      img.alt = "";
+      li.appendChild(img);
+
+      var main = el("div", "cart-item__main");
+      main.appendChild(el("div", "cart-item__name", l.name));
+      main.appendChild(el("div", "cart-item__price", money(l.price) + " за штуку"));
+      li.appendChild(main);
+
+      li.appendChild(stepper(l.id));
+      li.appendChild(el("div", "cart-item__sum", money(l.sum)));
+
+      var del = el("button", "cart-item__del", "×");
+      del.type = "button";
+      del.title = "Убрать";
+      del.setAttribute("aria-label", "Убрать " + l.name);
+      del.addEventListener("click", function () { setQty(l.id, 0); });
+      li.appendChild(del);
+
+      list.appendChild(li);
+    });
+  }
+
+  /* ---------------- общий рендер ---------------- */
+
+  function render() {
+    var n = count(), sum = total();
+
+    $$("[data-cart-total]").forEach(function (node) { node.textContent = money(sum); });
+    $("[data-cart-count]").textContent = n;
+    $("[data-cart-count-text]").textContent = n + " " + plural(n, "товар", "товара", "товаров");
+    $("[data-totalbar]").hidden = !(n > 0 && currentView === "catalog");
+
+    renderCatalog();
+    renderCart();
+  }
+
+  /* ---------------- навигация ---------------- */
+
+  var currentView = "catalog";
+
+  function show(view) {
+    currentView = view;
+    $$("[data-view]").forEach(function (node) { node.hidden = node.getAttribute("data-view") !== view; });
+    $("[data-totalbar]").hidden = !(count() > 0 && view === "catalog");
+    window.scrollTo(0, 0);
+  }
+
+  document.addEventListener("click", function (e) {
+    var trigger = e.target.closest("[data-nav]");
+    if (!trigger) return;
+    e.preventDefault();
+    show(trigger.getAttribute("data-nav"));
+  });
+
+  /* ---------------- валидация формы ---------------- */
+
+  var RULES = {
+    name: function (v) {
+      if (!v) return "Укажите ФИО";
+      if (v.length < 3) return "Слишком коротко";
+      return "";
+    },
+    email: function (v) {
+      if (!v) return "Укажите почту";
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v)) return "Похоже на опечатку в адресе";
+      return "";
+    },
+    phone: function (v) {
+      if (!v) return "Укажите телефон";
+      if ((v.match(/\d/g) || []).length < 10) return "Нужен номер целиком, с кодом";
+      return "";
+    },
+    telegram: function (v) {
+      if (!v) return "Укажите ник в телеграме";
+      if (!/^@?[a-zA-Z0-9_]{4,}$/.test(v.replace(/^https?:\/\/t\.me\//, ""))) return "Например: @username";
+      return "";
+    },
+    address: function (v) {
+      if (!v) return "Укажите адрес доставки";
+      if (v.length < 10) return "Нужен адрес целиком";
+      return "";
+    }
+  };
+
+  function fieldOf(input) { return input.closest(".field"); }
+
+  function validateField(input) {
+    var rule = RULES[input.name];
+    if (!rule) return true;
+    var msg = rule(input.value.trim());
+    var field = fieldOf(input);
+    field.classList.toggle("field--invalid", !!msg);
+    var slot = $("[data-error]", field);
+    if (slot) slot.textContent = msg;
+    return !msg;
+  }
+
+  var form = $("[data-order-form]");
+
+  form.addEventListener("input", function (e) {
+    if (fieldOf(e.target) && fieldOf(e.target).classList.contains("field--invalid")) validateField(e.target);
+  });
+  form.addEventListener("blur", function (e) {
+    if (e.target.name && RULES[e.target.name]) validateField(e.target);
+  }, true);
+
+  /* ---------------- отправка ---------------- */
+
+  function normTelegram(v) {
+    v = v.trim().replace(/^https?:\/\/t\.me\//, "");
+    return v && v[0] !== "@" ? "@" + v : v;
+  }
+
+  function payload() {
+    var data = new FormData(form);
+    return {
+      customer: {
+        name: (data.get("name") || "").trim(),
+        email: (data.get("email") || "").trim(),
+        phone: (data.get("phone") || "").trim(),
+        telegram: normTelegram(data.get("telegram") || ""),
+        address: (data.get("address") || "").trim(),
+        cdek: (data.get("cdek") || "").trim(),
+        comment: (data.get("comment") || "").trim()
+      },
+      items: lines().map(function (l) {
+        return { id: l.id, name: l.name, price: l.price, qty: l.qty, sum: l.sum };
+      }),
+      total: total(),
+      count: count(),
+      page: location.href
+    };
+  }
+
+  form.addEventListener("submit", function (e) {
+    e.preventDefault();
+
+    var ok = true;
+    $$("input, textarea", form).forEach(function (input) {
+      if (RULES[input.name] && !validateField(input)) ok = false;
+    });
+
+    var formError = $("[data-form-error]");
+    formError.hidden = true;
+
+    if (!ok) {
+      var first = $(".field--invalid input, .field--invalid textarea", form);
+      if (first) first.focus();
+      return;
+    }
+    if (!count()) return;
+
+    var btn = $("[data-submit]", form);
+    var label = btn.innerHTML;
+    btn.disabled = true;
+    btn.textContent = "Отправляем…";
+
+    send(payload()).then(function (res) {
+      cart = {};
+      save();
+      form.reset();
+      $("[data-order-id]").textContent = res.orderId || "принят";
+      render();
+      show("done");
+    }).catch(function (err) {
+      console.error(err);
+      formError.textContent = "Не получилось отправить заказ. Проверьте интернет и попробуйте ещё раз — корзина сохранена.";
+      formError.hidden = false;
+    }).then(function () {
+      btn.disabled = false;
+      btn.innerHTML = label;
+      $$("[data-cart-total]").forEach(function (node) { node.textContent = money(total()); });
+    });
+  });
+
+  function send(order) {
+    var url = (window.CONFIG && window.CONFIG.ORDER_ENDPOINT) || "";
+
+    if (!url) {                         // адрес ещё не прописан — работаем вхолостую
+      console.warn("CONFIG.ORDER_ENDPOINT пуст, заказ никуда не отправлен:", order);
+      return Promise.resolve({ orderId: "без номера (тестовый режим)" });
+    }
+
+    return fetch(url, {
+      method: "POST",
+      // text/plain — чтобы браузер не слал preflight-запрос, который Apps Script не умеет
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify(order)
+    }).then(function (r) {
+      return r.text().then(function (text) {
+        var data;
+        try { data = JSON.parse(text); } catch (e) { throw new Error("Непонятный ответ сервера: " + text.slice(0, 200)); }
+        if (!r.ok || !data.ok) throw new Error(data.error || ("HTTP " + r.status));
+        return data;
+      });
+    });
+  }
+
+  /* ---------------- старт ---------------- */
+
+  render();
+})();

@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Совместный заказ dōTERRA</title>
+  <meta name="description" content="Форма совместного заказа: выберите товары и оставьте свои данные.">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+
+<header class="header">
+  <div class="wrap header__inner">
+    <a class="brand" href="#" data-nav="catalog">
+      <span class="brand__mark">◈</span>
+      <span class="brand__text">Совместный заказ<b>dōTERRA</b></span>
+    </a>
+    <button class="cart-btn" data-nav="cart" type="button">
+      Корзина
+      <span class="cart-btn__count" data-cart-count>0</span>
+    </button>
+  </div>
+</header>
+
+<!-- ======================= КАТАЛОГ ======================= -->
+<main class="view" data-view="catalog">
+  <div class="wrap">
+    <section class="intro">
+      <h1>Выберите, что заказываем</h1>
+      <p>Отметьте количество нужных позиций, потом перейдите в корзину и оставьте свои данные.</p>
+    </section>
+
+    <div class="grid" data-products></div>
+  </div>
+</main>
+
+<!-- ======================= КОРЗИНА ======================= -->
+<main class="view" data-view="cart" hidden>
+  <div class="wrap wrap--narrow">
+    <button class="back" type="button" data-nav="catalog">← К товарам</button>
+    <h1>Корзина</h1>
+
+    <div data-cart-empty hidden>
+      <p class="empty">Пока пусто. <button class="link" type="button" data-nav="catalog">Выбрать товары</button></p>
+    </div>
+
+    <div data-cart-filled hidden>
+      <ul class="cart-list" data-cart-list></ul>
+
+      <div class="cart-total">
+        <span>Итого</span>
+        <b data-cart-total>0 ₽</b>
+      </div>
+
+      <h2>Ваши данные</h2>
+      <form class="form" data-order-form novalidate>
+        <label class="field">
+          <span class="field__label">ФИО <i>*</i></span>
+          <input name="name" type="text" autocomplete="name" placeholder="Иванова Мария Петровна" required>
+          <span class="field__error" data-error></span>
+        </label>
+
+        <label class="field">
+          <span class="field__label">Электронная почта <i>*</i></span>
+          <input name="email" type="email" autocomplete="email" placeholder="maria@example.com" required>
+          <span class="field__error" data-error></span>
+        </label>
+
+        <label class="field">
+          <span class="field__label">Телефон <i>*</i></span>
+          <input name="phone" type="tel" autocomplete="tel" placeholder="+7 999 123-45-67" required>
+          <span class="field__error" data-error></span>
+        </label>
+
+        <label class="field">
+          <span class="field__label">Ник в телеграме <i>*</i></span>
+          <input name="telegram" type="text" placeholder="@username" required>
+          <span class="field__error" data-error></span>
+        </label>
+
+        <label class="field">
+          <span class="field__label">Адрес доставки <i>*</i></span>
+          <textarea name="address" rows="2" placeholder="Город, улица, дом, квартира, индекс" required></textarea>
+          <span class="field__error" data-error></span>
+        </label>
+
+        <label class="field">
+          <span class="field__label">Адрес пункта выдачи СДЭК <span class="field__hint">необязательно</span></span>
+          <textarea name="cdek" rows="2" placeholder="Если удобнее забрать в пункте выдачи"></textarea>
+          <span class="field__error" data-error></span>
+        </label>
+
+        <label class="field">
+          <span class="field__label">Комментарий <span class="field__hint">необязательно</span></span>
+          <textarea name="comment" rows="2" placeholder="Что-то, что важно знать"></textarea>
+        </label>
+
+        <p class="form__error" data-form-error hidden></p>
+
+        <button class="btn btn--primary btn--wide" type="submit" data-submit>
+          Подтвердить заказ на <span data-cart-total>0 ₽</span>
+        </button>
+      </form>
+    </div>
+  </div>
+</main>
+
+<!-- ======================= СПАСИБО ======================= -->
+<main class="view view--center" data-view="done" hidden>
+  <div class="wrap wrap--narrow done">
+    <div class="done__mark">✓</div>
+    <h1>Заказ принят</h1>
+    <p>Спасибо! Заказ <b data-order-id>—</b> записан.</p>
+    <p class="muted">Свяжемся с вами в телеграме по поводу оплаты и доставки.</p>
+    <button class="btn" type="button" data-nav="catalog">Вернуться к товарам</button>
+  </div>
+</main>
+
+<!-- ============ Плавающая плашка с суммой ============ -->
+<div class="totalbar" data-totalbar hidden>
+  <div class="wrap totalbar__inner">
+    <div class="totalbar__sum">
+      <span class="totalbar__label" data-cart-count-text>0 товаров</span>
+      <b data-cart-total>0 ₽</b>
+    </div>
+    <button class="btn btn--primary" type="button" data-nav="cart">В корзину</button>
+  </div>
+</div>
+
+<script src="js/config.js"></script>
+<script src="js/products.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

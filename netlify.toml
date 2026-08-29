@@ -1,0 +1,16 @@
+# Сайт статический: собирать нечего, публикуется папка целиком.
+[build]
+  publish = "."
+  command = ""
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "no-referrer"
+
+# Данные и картинки кэшируем недолго, чтобы правки прайса доезжали быстро.
+[[headers]]
+  for = "/js/*"
+  [headers.values]
+    Cache-Control = "public, max-age=0, must-revalidate"
