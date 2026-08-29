@@ -6,7 +6,7 @@
 
 /** Меняется при каждой правке скрипта. Видно по адресу /exec — так проверяется,
  *  что развёрнута свежая версия, а не предыдущая. */
-var SCRIPT_VERSION = 5;
+var SCRIPT_VERSION = 6;
 
 var SHEET_ORDERS = 'Заказы';
 var SHEET_ITEMS  = 'Позиции';
@@ -17,13 +17,17 @@ var HEADERS_ORDERS = ['Дата', 'Номер заказа', 'ФИО', 'Почт
                       'Согласие на обработку данных'];
 var HEADERS_ITEMS  = ['Дата', 'Номер заказа', 'ФИО', 'Телеграм', 'Код товара', 'Товар',
                       'Цена', 'Количество', 'Сумма', 'Адрес доставки'];
-var COL_ITEM_ORDER   = 2;   // «Номер заказа» — по нему подтягивается адрес
-var COL_ITEM_ID      = 5;   // «Код товара» — по нему всё и считается
-var COL_ITEM_NAME    = 6;   // «Товар» — формулой с листа «Прайс»
-var COL_ITEM_ADDRESS = 10;  // «Адрес доставки» — формулой с листа «Заказы»
+var COL_ITEM_ORDER    = 2;   // «Номер заказа» — по нему подтягивается всё из заказа
+var COL_ITEM_CUSTOMER = 3;   // «ФИО»            — формулой с листа «Заказы»
+var COL_ITEM_TELEGRAM = 4;   // «Телеграм»       — формулой с листа «Заказы»
+var COL_ITEM_ID       = 5;   // «Код товара»     — по нему всё и считается
+var COL_ITEM_NAME     = 6;   // «Товар»          — формулой с листа «Прайс»
+var COL_ITEM_ADDRESS  = 10;  // «Адрес доставки» — формулой с листа «Заказы»
 
-var COL_ORDER_ID      = 2;  // «Номер заказа» на листе «Заказы»
-var COL_ORDER_ADDRESS = 7;  // «Адрес доставки» на листе «Заказы»
+var COL_ORDER_ID       = 2;  // «Номер заказа»    на листе «Заказы»
+var COL_ORDER_CUSTOMER = 3;  // «ФИО»             на листе «Заказы»
+var COL_ORDER_TELEGRAM = 6;  // «Телеграм»        на листе «Заказы»
+var COL_ORDER_ADDRESS  = 7;  // «Адрес доставки»  на листе «Заказы»
 var HEADERS_PRICES = ['Код товара (не менять)', 'Товар', 'Цена'];
 
 /**
@@ -86,10 +90,12 @@ function doPost(e) {
     items.forEach(function (i) {
       var row = items_.getLastRow() + 1;
       items_.getRange(row, 1, 1, HEADERS_ITEMS.length).setValues([[
-        now, orderId, c.name, c.telegram, i.id, '', i.price, i.qty, i.sum, ''
+        now, orderId, '', '', i.id, '', i.price, i.qty, i.sum, ''
       ]]);
       items_.getRange(row, COL_ITEM_NAME).setFormula(nameFormula(row));
-      items_.getRange(row, COL_ITEM_ADDRESS).setFormula(addressFormula(row));
+      items_.getRange(row, COL_ITEM_CUSTOMER).setFormula(orderLookup(row, COL_ORDER_CUSTOMER));
+      items_.getRange(row, COL_ITEM_TELEGRAM).setFormula(orderLookup(row, COL_ORDER_TELEGRAM));
+      items_.getRange(row, COL_ITEM_ADDRESS).setFormula(orderLookup(row, COL_ORDER_ADDRESS));
     });
 
     return json({ ok: true, orderId: orderId });
@@ -157,14 +163,15 @@ function nameFormula(row) {
 }
 
 /**
- * Адрес не дублируется в строку, а подтягивается с листа «Заказы» по номеру заказа:
- * поправили адрес в заказе — он поменялся и во всех его позициях.
+ * Данные покупателя не дублируются в строку, а подтягиваются с листа «Заказы»
+ * по номеру заказа: поправили что-то в заказе — поменялось во всех его позициях.
+ * targetColumn — номер нужной колонки на листе «Заказы».
  */
-function addressFormula(row) {
-  var span = COL_ORDER_ADDRESS - COL_ORDER_ID + 1;
+function orderLookup(row, targetColumn) {
+  var span = targetColumn - COL_ORDER_ID + 1;
   return "=VLOOKUP(" + columnLetter(COL_ITEM_ORDER) + row +
          ";'" + SHEET_ORDERS + "'!" + columnLetter(COL_ORDER_ID) + ':' +
-         columnLetter(COL_ORDER_ADDRESS) + ';' + span + ';FALSE)';
+         columnLetter(targetColumn) + ';' + span + ';FALSE)';
 }
 
 function columnLetter(index) {
