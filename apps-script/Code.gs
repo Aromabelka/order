@@ -6,7 +6,7 @@
 
 /** Меняется при каждой правке скрипта. Видно по адресу /exec — так проверяется,
  *  что развёрнута свежая версия, а не предыдущая. */
-var SCRIPT_VERSION = 4;
+var SCRIPT_VERSION = 5;
 
 var SHEET_ORDERS = 'Заказы';
 var SHEET_ITEMS  = 'Позиции';
@@ -88,8 +88,8 @@ function doPost(e) {
       items_.getRange(row, 1, 1, HEADERS_ITEMS.length).setValues([[
         now, orderId, c.name, c.telegram, i.id, '', i.price, i.qty, i.sum, ''
       ]]);
-      items_.getRange(row, COL_ITEM_NAME).setFormula(nameFormula(row, i.name));
-      items_.getRange(row, COL_ITEM_ADDRESS).setFormula(addressFormula(row, c.address));
+      items_.getRange(row, COL_ITEM_NAME).setFormula(nameFormula(row));
+      items_.getRange(row, COL_ITEM_ADDRESS).setFormula(addressFormula(row));
     });
 
     return json({ ok: true, orderId: orderId });
@@ -149,24 +149,22 @@ function priceSheet(ss) {
 
 /**
  * Название товара не записывается, а подтягивается с листа «Прайс» по коду.
- * Если кода там нет — покажется название, с которым заказ пришёл с сайта.
+ * Кода нет в прайсе — будет #Н/Д, и это видно сразу, а не теряется молча.
  */
-function nameFormula(row, fallback) {
-  var safe = String(fallback || '').replace(/"/g, '""');
-  return '=IFERROR(VLOOKUP(' + columnLetter(COL_ITEM_ID) + row +
-         ",'" + SHEET_PRICES + "'!A:B,2,FALSE),\"" + safe + '")';
+function nameFormula(row) {
+  return "=VLOOKUP(" + columnLetter(COL_ITEM_ID) + row +
+         ";'" + SHEET_PRICES + "'!A:B;2;FALSE)";
 }
 
 /**
  * Адрес не дублируется в строку, а подтягивается с листа «Заказы» по номеру заказа:
  * поправили адрес в заказе — он поменялся и во всех его позициях.
  */
-function addressFormula(row, fallback) {
-  var safe = String(fallback || '').replace(/"/g, '""');
+function addressFormula(row) {
   var span = COL_ORDER_ADDRESS - COL_ORDER_ID + 1;
-  return '=IFERROR(VLOOKUP(' + columnLetter(COL_ITEM_ORDER) + row +
-         ",'" + SHEET_ORDERS + "'!" + columnLetter(COL_ORDER_ID) + ':' +
-         columnLetter(COL_ORDER_ADDRESS) + ',' + span + ",FALSE),\"" + safe + '")';
+  return "=VLOOKUP(" + columnLetter(COL_ITEM_ORDER) + row +
+         ";'" + SHEET_ORDERS + "'!" + columnLetter(COL_ORDER_ID) + ':' +
+         columnLetter(COL_ORDER_ADDRESS) + ';' + span + ';FALSE)';
 }
 
 function columnLetter(index) {
