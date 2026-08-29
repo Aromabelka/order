@@ -482,7 +482,8 @@
       save();
       form.reset();
       forgetCustomer();
-      $("[data-order-id]").textContent = res.orderId || "принят";
+      var id = res.orderId;
+      $("[data-order-id]").textContent = /^\d+$/.test(String(id)) ? "№" + id : (id || "принят");
       render();
       show("done");
     }).catch(function (err) {

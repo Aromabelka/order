@@ -6,7 +6,7 @@
 
 /** Меняется при каждой правке скрипта. Видно по адресу /exec — так проверяется,
  *  что развёрнута свежая версия, а не предыдущая. */
-var SCRIPT_VERSION = 6;
+var SCRIPT_VERSION = 7;
 
 var SHEET_ORDERS = 'Заказы';
 var SHEET_ITEMS  = 'Позиции';
@@ -74,7 +74,7 @@ function doPost(e) {
     var items_ = itemsSheet(ss);
 
     var now = new Date();
-    var orderId = 'ЗК-' + pad(orders.getLastRow());   // строка заголовков = заказ №1
+    var orderId = orders.getLastRow();   // строка заголовков занята, поэтому первый заказ — №1
 
     var summary = items.map(function (i) {
       return i.name + ' × ' + i.qty;
@@ -222,10 +222,6 @@ function sheet(ss, name, headers) {
     sh.setFrozenRows(1);
   }
   return sh;
-}
-
-function pad(n) {
-  return ('000' + n).slice(-3);
 }
 
 function json(obj) {
