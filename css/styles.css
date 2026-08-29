@@ -248,6 +248,9 @@ body.is-locked{overflow:hidden}
   accent-color:var(--accent);
 }
 .consent__check i{color:var(--danger);font-style:normal}
-.consent__text{margin:0;font-size:13px;line-height:1.45;color:var(--ink-soft)}
+.consent__text{font-size:13px;line-height:1.45;color:var(--ink-soft)}
+.consent__text p{margin:8px 0 0}
+.consent__text ul{margin:4px 0 0;padding-left:18px}
+.consent__text li{margin:3px 0}
 .consent__text a{color:var(--accent)}
 .field--invalid .consent__check span{color:var(--danger)}
