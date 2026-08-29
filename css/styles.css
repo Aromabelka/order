@@ -161,3 +161,58 @@ button{font:inherit;color:inherit}
   .card__body{padding:12px}
   .card__foot{padding:0 12px 12px}
 }
+
+/* ---------- плашка и «Подробнее» ---------- */
+.badge{
+  position:absolute;left:10px;top:10px;
+  background:rgba(255,255,255,.92);border:1px solid var(--line);border-radius:999px;
+  padding:4px 10px;font-size:11px;color:var(--accent);
+}
+.card__media{position:relative}
+.card__media--empty{
+  display:flex;align-items:center;justify-content:center;
+  color:var(--accent);font-size:14px;
+}
+.card__more{align-self:flex-start;font-size:14px}
+.card__sum{font-size:14px}
+
+/* ---------- окно с описанием ---------- */
+body.is-locked{overflow:hidden}
+.modal{
+  position:fixed;inset:0;z-index:50;
+  background:rgba(44,42,38,.45);
+  display:flex;align-items:flex-start;justify-content:center;
+  padding:24px 16px;overflow-y:auto;
+}
+.modal[hidden]{display:none}
+.modal__win{
+  position:relative;background:var(--surface);border-radius:var(--radius);
+  max-width:560px;width:100%;box-shadow:0 24px 60px rgba(44,42,38,.25);
+  margin:auto;
+}
+.modal__close{
+  position:absolute;right:8px;top:8px;z-index:1;
+  width:36px;height:36px;border-radius:50%;border:0;cursor:pointer;
+  background:rgba(255,255,255,.9);font-size:22px;line-height:1;
+}
+.modal__close:hover{background:var(--accent-soft)}
+.modal__body{padding:0 0 20px}
+.modal__body .card__media{
+  aspect-ratio:16/10;border-radius:var(--radius) var(--radius) 0 0;
+}
+.modal__name{margin:18px 20px 6px;font-size:22px}
+.modal__body .card__price{margin:0 20px}
+.modal__text{padding:0 20px;color:var(--ink-soft);font-size:15px}
+.modal__text p{margin:12px 0}
+.modal__list{margin:12px 0;padding-left:20px}
+.modal__list li{margin:6px 0}
+.modal__link{display:inline-block;margin:0 20px;color:var(--accent)}
+.modal__foot{
+  display:flex;align-items:center;gap:12px;
+  margin:20px 20px 0;padding-top:16px;border-top:1px solid var(--line);
+}
+.card__media--empty{position:relative}
+.card__media-stub{
+  position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  color:var(--accent);font-size:14px;
+}

@@ -103,6 +103,30 @@
 
   /* ---------------- каталог ---------------- */
 
+  function placeholder(box) {
+    box.classList.add("card__media--empty");
+    box.insertBefore(el("span", "card__media-stub", "фото скоро"), box.firstChild);
+  }
+
+  function media(p) {
+    var box = el("div", "card__media");
+    if (p.image) {
+      var img = document.createElement("img");
+      img.src = p.image;
+      img.alt = p.name;
+      img.loading = "lazy";
+      img.addEventListener("error", function () {   // файла ещё нет — не показываем битую картинку
+        img.remove();
+        placeholder(box);
+      });
+      box.appendChild(img);
+    } else {
+      placeholder(box);
+    }
+    if (p.badge) box.appendChild(el("span", "badge", p.badge));
+    return box;
+  }
+
   function renderCatalog() {
     var grid = $("[data-products]");
     grid.textContent = "";
@@ -116,18 +140,17 @@
       var qty = cart[p.id] || 0;
       var card = el("article", "card" + (qty ? " card--picked" : ""));
 
-      var media = el("div", "card__media");
-      if (p.image) {
-        var img = document.createElement("img");
-        img.src = p.image;
-        img.alt = p.name;
-        img.loading = "lazy";
-        media.appendChild(img);
-      }
-
       var body = el("div", "card__body");
       body.appendChild(el("h3", "card__name", p.name));
       if (p.desc) body.appendChild(el("p", "card__desc", p.desc));
+
+      if ((p.details && p.details.length) || p.link) {
+        var more = el("button", "link card__more", "Подробнее");
+        more.type = "button";
+        more.addEventListener("click", function () { openDetails(p.id); });
+        body.appendChild(more);
+      }
+
       body.appendChild(el("div", "card__price", money(p.price)));
 
       var foot = el("div", "card__foot");
@@ -141,11 +164,102 @@
         foot.appendChild(add);
       }
 
-      card.appendChild(media);
+      card.appendChild(media(p));
       card.appendChild(body);
       card.appendChild(foot);
       grid.appendChild(card);
     });
+  }
+
+  /* ---------------- окно «Подробнее» ---------------- */
+
+  var openId = null;
+  var modal = buildModal();
+
+  function buildModal() {
+    var back = el("div", "modal");
+    back.hidden = true;
+    var win = el("div", "modal__win");
+    var close = el("button", "modal__close", "×");
+    close.type = "button";
+    close.setAttribute("aria-label", "Закрыть");
+    close.addEventListener("click", closeDetails);
+    var body = el("div", "modal__body");
+    win.appendChild(close);
+    win.appendChild(body);
+    back.appendChild(win);
+    back.addEventListener("click", function (e) { if (e.target === back) closeDetails(); });
+    document.body.appendChild(back);
+    return { root: back, body: body };
+  }
+
+  function openDetails(id) {
+    openId = id;
+    renderModal();
+  }
+
+  function closeDetails() {
+    openId = null;
+    renderModal();
+  }
+
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && openId) closeDetails();
+  });
+
+  /** Строки, начинающиеся с «• », собираются в список, остальные — абзацы. */
+  function renderText(box, list) {
+    var ul = null;
+    (list || []).forEach(function (line) {
+      if (line.indexOf("• ") === 0) {
+        if (!ul) { ul = el("ul", "modal__list"); box.appendChild(ul); }
+        ul.appendChild(el("li", null, line.slice(2)));
+      } else {
+        ul = null;
+        box.appendChild(el("p", null, line));
+      }
+    });
+  }
+
+  function renderModal() {
+    modal.root.hidden = !openId;
+    document.body.classList.toggle("is-locked", !!openId);
+    if (!openId) return;
+
+    var p = byId[openId];
+    var qty = cart[p.id] || 0;
+    var box = modal.body;
+    box.textContent = "";
+
+    box.appendChild(media(p));
+    box.appendChild(el("h2", "modal__name", p.name));
+    box.appendChild(el("div", "card__price", money(p.price)));
+
+    var text = el("div", "modal__text");
+    renderText(text, p.details);
+    box.appendChild(text);
+
+    if (p.link) {
+      var a = document.createElement("a");
+      a.className = "modal__link";
+      a.href = p.link;
+      a.target = "_blank";
+      a.rel = "noopener noreferrer";
+      a.textContent = "Страница товара на doterra.com ↗";
+      box.appendChild(a);
+    }
+
+    var foot = el("div", "modal__foot");
+    if (qty) {
+      foot.appendChild(stepper(p.id));
+      foot.appendChild(el("div", "muted", "в корзине на " + money(p.price * qty)));
+    } else {
+      var add = el("button", "btn btn--primary btn--wide", "В корзину");
+      add.type = "button";
+      add.addEventListener("click", function () { setQty(p.id, 1); });
+      foot.appendChild(add);
+    }
+    box.appendChild(foot);
   }
 
   /* ---------------- корзина: вид ---------------- */
@@ -165,6 +279,7 @@
       img.className = "cart-item__img";
       img.src = l.image || "";
       img.alt = "";
+      img.addEventListener("error", function () { img.style.visibility = "hidden"; });
       li.appendChild(img);
 
       var main = el("div", "cart-item__main");
@@ -198,6 +313,7 @@
 
     renderCatalog();
     renderCart();
+    renderModal();
   }
 
   /* ---------------- навигация ---------------- */
@@ -206,6 +322,9 @@
 
   function show(view) {
     currentView = view;
+    openId = null;
+    modal.root.hidden = true;
+    document.body.classList.remove("is-locked");
     $$("[data-view]").forEach(function (node) { node.hidden = node.getAttribute("data-view") !== view; });
     $("[data-totalbar]").hidden = !(count() > 0 && view === "catalog");
     window.scrollTo(0, 0);
