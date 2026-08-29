@@ -6,7 +6,10 @@
 
 /** Меняется при каждой правке скрипта. Видно по адресу /exec — так проверяется,
  *  что развёрнута свежая версия, а не предыдущая. */
-var SCRIPT_VERSION = 7;
+var SCRIPT_VERSION = 8;
+
+/** Номер первого заказа. Дальше нумерация идёт от самого большого номера в таблице. */
+var FIRST_ORDER_NUMBER = 378;
 
 var SHEET_ORDERS = 'Заказы';
 var SHEET_ITEMS  = 'Позиции';
@@ -74,7 +77,7 @@ function doPost(e) {
     var items_ = itemsSheet(ss);
 
     var now = new Date();
-    var orderId = orders.getLastRow();   // строка заголовков занята, поэтому первый заказ — №1
+    var orderId = nextOrderNumber(orders);
 
     var summary = items.map(function (i) {
       return i.name + ' × ' + i.qty;
@@ -104,6 +107,25 @@ function doPost(e) {
   } finally {
     lock.releaseLock();
   }
+}
+
+/**
+ * Следующий номер заказа: на единицу больше самого большого в таблице.
+ * Нечисловые номера прежних заказов не мешают, они просто не участвуют.
+ */
+function nextOrderNumber(orders) {
+  var last = orders.getLastRow();
+  if (last < 2) return FIRST_ORDER_NUMBER;
+
+  var values = orders.getRange(2, COL_ORDER_ID, last - 1, 1).getValues();
+  var max = 0;
+
+  values.forEach(function (r) {
+    var n = Number(r[0]);
+    if (isFinite(n) && n > max) max = n;
+  });
+
+  return max ? max + 1 : FIRST_ORDER_NUMBER;
 }
 
 /**
