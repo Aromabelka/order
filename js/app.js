@@ -510,8 +510,39 @@
     });
   }
 
+  /* ---------------- цены из таблицы ---------------- */
+
+  /**
+   * Цены живут на листе «Прайс» в Google-таблице. Страница сначала показывает
+   * цены из products.js, а через мгновение подставляет свежие из таблицы.
+   * Если таблица недоступна — остаются цены из кода, страница не ломается.
+   */
+  function refreshPrices() {
+    var url = (window.CONFIG && window.CONFIG.ORDER_ENDPOINT) || "";
+    if (!url) return;
+
+    fetch(url).then(function (r) {
+      return r.json();
+    }).then(function (data) {
+      if (!data || !data.ok || !data.prices) return;
+
+      var changed = 0;
+      PRODUCTS.forEach(function (p) {
+        var price = Number(data.prices[p.id]);
+        if (isFinite(price) && price > 0 && price !== p.price) {
+          p.price = price;
+          changed++;
+        }
+      });
+      if (changed) render();
+    }).catch(function (err) {
+      console.warn("Цены из таблицы не получены, показываю цены из products.js:", err);
+    });
+  }
+
   /* ---------------- старт ---------------- */
 
   loadCustomer();
   render();
+  refreshPrices();
 })();

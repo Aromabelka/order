@@ -6,10 +6,39 @@
 
 var SHEET_ORDERS = 'Заказы';
 var SHEET_ITEMS  = 'Позиции';
+var SHEET_PRICES = 'Прайс';
 
 var HEADERS_ORDERS = ['Дата', 'Номер заказа', 'ФИО', 'Почта', 'Телефон', 'Телеграм',
                       'Адрес доставки', 'Пункт СДЭК', 'Комментарий', 'Позиций', 'Сумма', 'Состав заказа'];
 var HEADERS_ITEMS  = ['Дата', 'Номер заказа', 'ФИО', 'Телеграм', 'Товар', 'Цена', 'Количество', 'Сумма'];
+var HEADERS_PRICES = ['Код товара (не менять)', 'Товар', 'Цена'];
+
+/**
+ * Чем заполняется лист «Прайс», когда его ещё нет.
+ * Дальше цены живут в таблице: правки здесь на сайт уже не влияют.
+ */
+var DEFAULT_PRICES = [
+  ["deep-blue-rub", "Deep Blue™ Rub, крем 80 г", 2850],
+  ["mask-magnolia", "Маски с маслом магнолии, 6 × 25 г", 2250],
+  ["mask-ylang-ylang", "Маски с маслом иланг-иланг, 6 × 25 г", 2250],
+  ["salubelle-essence", "Salubelle Rejuvenating, эссенция 100 мл", 4500],
+  ["salubelle-cream", "Salubelle Radiant Cream, 50 мл / 80 г", 5800],
+  ["salubelle-cleanser", "Salubelle™ для умывания, 80 г", 3800],
+  ["salubelle-set", "Набор Salubelle", 11000],
+  ["salubelle-mask", "Salubelle Revitalizing Mask, 5 × 35 г", 5550],
+  ["hydrating-cream", "Hydrating Cream, 48 г", 4100],
+  ["facial-cleanser", "Facial Cleanser, умывалка 118 мл", 2100],
+  ["makeup-remover", "Makeup Remover, 100 мл", 2900],
+  ["rose-hydrosol", "Обогащённый гидролат розы", 4150],
+  ["night-cream-mask", "Крем-маска ночная, 50 мл / 80 г", 7000],
+  ["coconut-oil", "Fractionated Coconut Oil, 115 мл", 1600],
+  ["oil-schisandra", "Эфирное масло лимонника (Schisandra), 5 мл", 15400],
+  ["oil-mugwort", "Эфирное масло полыни, 15 мл", 8500],
+  ["oil-manuka", "Эфирное масло мануки, 5 мл", 5800],
+  ["terravitality-drink", "TerraVitality Drink, 30 мл × 30", 10000],
+  ["terragummy", "TerraGummy, 60 мармеладок", 3000],
+  ["shampoo-conditioner", "Шампунь и кондиционер, 2 × 480 мл", 5100]
+];
 
 function doPost(e) {
   var lock = LockService.getScriptLock();
@@ -52,9 +81,46 @@ function doPost(e) {
   }
 }
 
-/** Открыть URL в браузере, чтобы проверить, что скрипт опубликован. */
+/**
+ * Отдаёт сайту актуальные цены с листа «Прайс».
+ * Этот же адрес можно открыть в браузере, чтобы проверить, что скрипт опубликован.
+ */
 function doGet() {
-  return json({ ok: true, message: 'Приём заказов работает' });
+  try {
+    return json({ ok: true, message: 'Приём заказов работает', prices: readPrices() });
+  } catch (err) {
+    return json({ ok: false, error: String(err) });
+  }
+}
+
+/** Читает лист «Прайс» и возвращает { код товара: цена }. */
+function readPrices() {
+  var sh = priceSheet(SpreadsheetApp.getActiveSpreadsheet());
+  var rows = sh.getDataRange().getValues();
+  var prices = {};
+
+  for (var i = 1; i < rows.length; i++) {          // первая строка — заголовки
+    var id = String(rows[i][0]).trim();
+    var price = Number(rows[i][2]);
+    if (id && isFinite(price) && price > 0) prices[id] = price;
+  }
+  return prices;
+}
+
+/** Лист «Прайс»: при первом обращении создаётся и заполняется текущими ценами. */
+function priceSheet(ss) {
+  var sh = ss.getSheetByName(SHEET_PRICES);
+  if (sh) return sh;
+
+  sh = ss.insertSheet(SHEET_PRICES);
+  sh.appendRow(HEADERS_PRICES);
+  sh.getRange(1, 1, 1, HEADERS_PRICES.length).setFontWeight('bold');
+  sh.setFrozenRows(1);
+  sh.getRange(2, 1, DEFAULT_PRICES.length, 3).setValues(DEFAULT_PRICES);
+  sh.setColumnWidth(1, 190);
+  sh.setColumnWidth(2, 320);
+  sh.getRange(2, 1, DEFAULT_PRICES.length, 1).setFontColor('#999999');
+  return sh;
 }
 
 function sheet(ss, name, headers) {
