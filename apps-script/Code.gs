@@ -6,7 +6,7 @@
 
 /** Меняется при каждой правке скрипта. Видно по адресу /exec — так проверяется,
  *  что развёрнута свежая версия, а не предыдущая. */
-var SCRIPT_VERSION = 10;
+var SCRIPT_VERSION = 11;
 
 /** Имя отправителя в письме с подтверждением. Адрес — тот аккаунт Google,
  *  из-под которого развёрнут скрипт: на него же придут ответы покупателей. */
@@ -89,8 +89,8 @@ function doPost(e) {
     }).join('; ');
 
     orders.appendRow([
-      now, orderId, c.name, c.email, c.phone, c.telegram,
-      c.address, c.cdek, c.comment,
+      now, orderId, asText(c.name), asText(c.email), asText(c.phone), asText(c.telegram),
+      asText(c.address), asText(c.cdek), asText(c.comment),
       order.count || items.length, order.total || 0, summary,
       c.consent ? now : 'НЕ ДАНО'
     ]);
@@ -199,6 +199,16 @@ function sendConfirmation(orderId, c, items, total) {
     body: 'Ваш заказ №' + orderId + ' на сумму ' + money(total) + ' принят. ' +
           'Я свяжусь с вами для уточнения способа оплаты.'
   });
+}
+
+/**
+ * Всё, что человек ввёл руками, кладём в таблицу как текст.
+ * Иначе телефон «+7 999…» Sheets примет за формулу и покажет ошибку —
+ * то же самое с любой строкой, начинающейся с =, + или −.
+ */
+function asText(v) {
+  var s = String(v == null ? '' : v);
+  return /^[=+\-]/.test(s) ? "'" + s : s;
 }
 
 function esc(v) {

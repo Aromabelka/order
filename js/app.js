@@ -363,7 +363,6 @@
     },
     address: function (v) {
       if (!v) return "Укажите адрес доставки";
-      if (v.length < 10) return "Нужен адрес целиком";
       return "";
     },
     consent: function (v, input) {
