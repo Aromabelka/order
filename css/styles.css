@@ -29,6 +29,8 @@ button{font:inherit;color:inherit}
 .wrap{max-width:1080px;margin:0 auto;padding:0 16px}
 .wrap--narrow{max-width:620px}
 .muted{color:var(--ink-soft)}
+/* Класс с display перебивает браузерное [hidden]{display:none}, поэтому явно. */
+[hidden]{display:none !important}
 .view--center{display:flex;align-items:center;min-height:60vh}
 
 /* ---------- шапка ---------- */
