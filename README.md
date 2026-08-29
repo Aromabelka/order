@@ -39,6 +39,19 @@ make serve
 
 и открыть http://localhost:8000 (другой порт — `make serve PORT=8080`)
 
+## Публикация на GitHub Pages
+
+**Settings → Pages → Source: Deploy from a branch → Branch: `main`, папка `/ (root)` → Save.**
+
+Через минуту сайт будет по адресу `https://<аккаунт>.github.io/doterra_order/`.
+Дальше каждый `git push` в `main` обновляет его сам.
+
+Файл `.nojekyll` в корне отключает обработку Jekyll — без него GitHub игнорирует
+файлы и папки, начинающиеся с подчёркивания.
+
+Правки кода доезжают до посетителей с задержкой до 10 минут: GitHub Pages кэширует
+css и js. Цены это не касается — они подтягиваются из таблицы при каждой загрузке.
+
 ## Публикация на Netlify
 
 Вариант без гита: зайти на [app.netlify.com/drop](https://app.netlify.com/drop)
