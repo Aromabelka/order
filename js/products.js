@@ -62,7 +62,7 @@ window.PRODUCTS = [
 
   {
     id: "salubelle-essence",
-    name: "Salubelle Rejuvenating Essence",
+    name: "Salubelle Rejuvenating, эссенция 100 мл",
     price: 4500,
     image: "img/salubelle-essence.jpg",
     badge: CN,
@@ -82,7 +82,7 @@ window.PRODUCTS = [
 
   {
     id: "salubelle-cream",
-    name: "Salubelle Radiant Cream",
+    name: "Salubelle Radiant Cream, 50 мл / 80 г",
     price: 5800,
     image: "img/salubelle-cream.jpg",
     badge: CN,
@@ -96,7 +96,7 @@ window.PRODUCTS = [
 
   {
     id: "salubelle-cleanser",
-    name: "Salubelle Facial Cleanser",
+    name: "Salubelle™ для умывания, 80 г",
     price: 3800,
     image: "img/salubelle-cleanser.jpg",
     badge: CN,
@@ -123,8 +123,8 @@ window.PRODUCTS = [
     desc: "Три средства линейки одним комплектом: эссенция, умывалка и крем.",
     details: [
       "В наборе:",
-      "• Salubelle Rejuvenating Essence, 100 мл",
-      "• Salubelle Facial Cleanser, 80 г",
+      "• Salubelle Rejuvenating, эссенция 100 мл",
+      "• Salubelle™ для умывания, 80 г",
       "• Salubelle Radiant Cream, 50 мл / 80 г"
     ]
   },
@@ -200,7 +200,7 @@ window.PRODUCTS = [
 
   {
     id: "rose-hydrosol",
-    name: "Гидролат розы с коллагеном",
+    name: "Обогащённый гидролат розы",
     price: 4150,
     image: "img/rose-hydrosol.jpg",
     desc: "Масло розы, коллаген III типа и эктоин. Вкусно пахнет и отлично увлажняет.",
@@ -211,7 +211,7 @@ window.PRODUCTS = [
 
   {
     id: "night-cream-mask",
-    name: "Крем-маска с ЭМ розы",
+    name: "Крем-маска ночная, 50 мл / 80 г",
     price: 7000,
     image: "img/night-cream-mask.jpg",
     badge: CN,
