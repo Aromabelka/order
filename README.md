@@ -27,10 +27,10 @@ apps-script/        код и инструкция для Google-таблицы
 ## Запуск локально
 
 ```bash
-python3 -m http.server 8000
+make serve
 ```
 
-и открыть http://localhost:8000
+и открыть http://localhost:8000 (другой порт — `make serve PORT=8080`)
 
 ## Публикация на Netlify
 
