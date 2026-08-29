@@ -365,6 +365,9 @@
       if (!v) return "Укажите адрес доставки";
       if (v.length < 10) return "Нужен адрес целиком";
       return "";
+    },
+    consent: function (v, input) {
+      return input.checked ? "" : "Без согласия заказ оформить нельзя";
     }
   };
 
@@ -373,7 +376,7 @@
   function validateField(input) {
     var rule = RULES[input.name];
     if (!rule) return true;
-    var msg = rule(input.value.trim());
+    var msg = rule(input.value.trim(), input);
     var field = fieldOf(input);
     field.classList.toggle("field--invalid", !!msg);
     var slot = $("[data-error]", field);
@@ -391,7 +394,9 @@
 
   function saveCustomer() {
     var data = {};
-    formFields().forEach(function (node) { data[node.name] = node.value; });
+    formFields().forEach(function (node) {
+      if (node.type !== "checkbox") data[node.name] = node.value;   // согласие каждый раз заново
+    });
     try { localStorage.setItem(FORM_KEY, JSON.stringify(data)); } catch (e) {}
   }
 
@@ -434,7 +439,8 @@
         telegram: normTelegram(data.get("telegram") || ""),
         address: (data.get("address") || "").trim(),
         cdek: (data.get("cdek") || "").trim(),
-        comment: (data.get("comment") || "").trim()
+        comment: (data.get("comment") || "").trim(),
+        consent: form.elements.consent.checked
       },
       items: lines().map(function (l) {
         return { id: l.id, name: l.name, price: l.price, qty: l.qty, sum: l.sum };
@@ -458,7 +464,10 @@
 
     if (!ok) {
       var first = $(".field--invalid input, .field--invalid textarea", form);
-      if (first) first.focus();
+      if (first) {
+        first.focus();
+        if (first.type === "checkbox") first.scrollIntoView({ block: "center" });
+      }
       return;
     }
     if (!count()) return;

@@ -9,8 +9,17 @@ var SHEET_ITEMS  = 'Позиции';
 var SHEET_PRICES = 'Прайс';
 
 var HEADERS_ORDERS = ['Дата', 'Номер заказа', 'ФИО', 'Почта', 'Телефон', 'Телеграм',
-                      'Адрес доставки', 'Пункт СДЭК', 'Комментарий', 'Позиций', 'Сумма', 'Состав заказа'];
-var HEADERS_ITEMS  = ['Дата', 'Номер заказа', 'ФИО', 'Телеграм', 'Товар', 'Цена', 'Количество', 'Сумма'];
+                      'Адрес доставки', 'Пункт СДЭК', 'Комментарий', 'Позиций', 'Сумма', 'Состав заказа',
+                      'Согласие на обработку данных'];
+var HEADERS_ITEMS  = ['Дата', 'Номер заказа', 'ФИО', 'Телеграм', 'Код товара', 'Товар',
+                      'Цена', 'Количество', 'Сумма', 'Адрес доставки'];
+var COL_ITEM_ORDER   = 2;   // «Номер заказа» — по нему подтягивается адрес
+var COL_ITEM_ID      = 5;   // «Код товара» — по нему всё и считается
+var COL_ITEM_NAME    = 6;   // «Товар» — формулой с листа «Прайс»
+var COL_ITEM_ADDRESS = 10;  // «Адрес доставки» — формулой с листа «Заказы»
+
+var COL_ORDER_ID      = 2;  // «Номер заказа» на листе «Заказы»
+var COL_ORDER_ADDRESS = 7;  // «Адрес доставки» на листе «Заказы»
 var HEADERS_PRICES = ['Код товара (не менять)', 'Товар', 'Цена'];
 
 /**
@@ -53,8 +62,8 @@ function doPost(e) {
     }
 
     var ss = SpreadsheetApp.getActiveSpreadsheet();
-    var orders = sheet(ss, SHEET_ORDERS, HEADERS_ORDERS);
-    var itemsSheet = sheet(ss, SHEET_ITEMS, HEADERS_ITEMS);
+    var orders = ordersSheet(ss);
+    var items_ = itemsSheet(ss);
 
     var now = new Date();
     var orderId = 'ЗК-' + pad(orders.getLastRow());   // строка заголовков = заказ №1
@@ -66,11 +75,17 @@ function doPost(e) {
     orders.appendRow([
       now, orderId, c.name, c.email, c.phone, c.telegram,
       c.address, c.cdek, c.comment,
-      order.count || items.length, order.total || 0, summary
+      order.count || items.length, order.total || 0, summary,
+      c.consent ? now : 'НЕ ДАНО'
     ]);
 
     items.forEach(function (i) {
-      itemsSheet.appendRow([now, orderId, c.name, c.telegram, i.name, i.price, i.qty, i.sum]);
+      var row = items_.getLastRow() + 1;
+      items_.getRange(row, 1, 1, HEADERS_ITEMS.length).setValues([[
+        now, orderId, c.name, c.telegram, i.id, '', i.price, i.qty, i.sum, ''
+      ]]);
+      items_.getRange(row, COL_ITEM_NAME).setFormula(nameFormula(row, i.name));
+      items_.getRange(row, COL_ITEM_ADDRESS).setFormula(addressFormula(row, c.address));
     });
 
     return json({ ok: true, orderId: orderId });
@@ -120,6 +135,65 @@ function priceSheet(ss) {
   sh.setColumnWidth(1, 190);
   sh.setColumnWidth(2, 320);
   sh.getRange(2, 1, DEFAULT_PRICES.length, 1).setFontColor('#999999');
+  return sh;
+}
+
+/**
+ * Название товара не записывается, а подтягивается с листа «Прайс» по коду.
+ * Если кода там нет — покажется название, с которым заказ пришёл с сайта.
+ */
+function nameFormula(row, fallback) {
+  var safe = String(fallback || '').replace(/"/g, '""');
+  return '=IFERROR(VLOOKUP(' + columnLetter(COL_ITEM_ID) + row +
+         ",'" + SHEET_PRICES + "'!A:B,2,FALSE),\"" + safe + '")';
+}
+
+/**
+ * Адрес не дублируется в строку, а подтягивается с листа «Заказы» по номеру заказа:
+ * поправили адрес в заказе — он поменялся и во всех его позициях.
+ */
+function addressFormula(row, fallback) {
+  var safe = String(fallback || '').replace(/"/g, '""');
+  var span = COL_ORDER_ADDRESS - COL_ORDER_ID + 1;
+  return '=IFERROR(VLOOKUP(' + columnLetter(COL_ITEM_ORDER) + row +
+         ",'" + SHEET_ORDERS + "'!" + columnLetter(COL_ORDER_ID) + ':' +
+         columnLetter(COL_ORDER_ADDRESS) + ',' + span + ",FALSE),\"" + safe + '")';
+}
+
+function columnLetter(index) {
+  return String.fromCharCode('A'.charCodeAt(0) + index - 1);
+}
+
+/**
+ * Лист «Заказы». Колонка согласия появилась позже остальных,
+ * поэтому у давно созданного листа заголовок дописывается.
+ */
+function ordersSheet(ss) {
+  var sh = sheet(ss, SHEET_ORDERS, HEADERS_ORDERS);
+  if (sh.getLastColumn() < HEADERS_ORDERS.length) {
+    sh.getRange(1, 1, 1, HEADERS_ORDERS.length)
+      .setValues([HEADERS_ORDERS])
+      .setFontWeight('bold');
+  }
+  return sh;
+}
+
+/**
+ * Лист «Позиции». Если он остался с прежней разметкой, без кода товара,
+ * колонка добавляется на место, а старые строки просто сдвигаются вправо.
+ */
+function itemsSheet(ss) {
+  var sh = sheet(ss, SHEET_ITEMS, HEADERS_ITEMS);
+  var head = sh.getRange(1, 1, 1, Math.max(sh.getLastColumn(), 1)).getValues()[0];
+
+  if (head[COL_ITEM_ID - 1] === 'Товар') {
+    sh.insertColumnBefore(COL_ITEM_ID);
+  }
+  if (sh.getLastColumn() < HEADERS_ITEMS.length || head[COL_ITEM_ID - 1] === 'Товар') {
+    sh.getRange(1, 1, 1, HEADERS_ITEMS.length)
+      .setValues([HEADERS_ITEMS])
+      .setFontWeight('bold');
+  }
   return sh;
 }
 

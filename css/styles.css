@@ -150,6 +150,8 @@ button{font:inherit;color:inherit}
 }
 .field input:focus,.field textarea:focus{outline:2px solid var(--accent-soft);border-color:var(--accent)}
 .field--invalid input,.field--invalid textarea{border-color:var(--danger)}
+.consent.field--invalid{border-color:var(--danger)}
+.consent.field--invalid input{border-color:transparent}
 .field__error{color:var(--danger);font-size:13px;min-height:0}
 .form__error{color:var(--danger);background:#fdf1ef;border-radius:10px;padding:12px 14px;margin:0}
 
@@ -233,3 +235,19 @@ body.is-locked{overflow:hidden}
   position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
   color:var(--accent);font-size:14px;
 }
+
+/* ---------- согласие на обработку данных ---------- */
+.consent{
+  background:var(--surface);border:1px solid var(--line);border-radius:12px;
+  padding:14px 16px;gap:10px;
+}
+.consent--invalid{border-color:var(--danger)}
+.consent__check{display:flex;align-items:flex-start;gap:10px;cursor:pointer;font-weight:500}
+.consent__check input{
+  width:20px;height:20px;margin:1px 0 0;flex:none;cursor:pointer;
+  accent-color:var(--accent);
+}
+.consent__check i{color:var(--danger);font-style:normal}
+.consent__text{margin:0;font-size:13px;line-height:1.45;color:var(--ink-soft)}
+.consent__text a{color:var(--accent)}
+.field--invalid .consent__check span{color:var(--danger)}

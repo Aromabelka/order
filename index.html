@@ -108,6 +108,23 @@
           <textarea name="comment" rows="2" placeholder="Что-то, что важно знать"></textarea>
         </label>
 
+        <div class="consent field">
+          <label class="consent__check">
+            <input type="checkbox" name="consent" required>
+            <span>Согласен на обработку персональных данных <i>*</i></span>
+          </label>
+          <p class="consent__text">
+            Отмечая галочку, вы даёте согласие Вилиткевич Елене Леонидовне на обработку
+            ваших персональных данных — ФИО, телефона, электронной почты, адреса доставки
+            и ника в телеграме — для оформления, оплаты и доставки совместного заказа.
+            Данные хранятся в Google-таблице организатора, третьим лицам не передаются
+            и обрабатываются до конца 2026 года, после чего удаляются.
+            Согласие можно отозвать в любой момент — напишите
+            <a href="https://t.me/Dr_Vilitkevich" target="_blank" rel="noopener noreferrer">@Dr_Vilitkevich</a>.
+          </p>
+          <span class="field__error" data-error></span>
+        </div>
+
         <p class="form__error" data-form-error hidden></p>
 
         <button class="btn btn--primary btn--wide" type="submit" data-submit>
