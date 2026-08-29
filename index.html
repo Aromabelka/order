@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Совместный заказ dōTERRA</title>
   <meta name="description" content="Форма совместного заказа: выберите товары и оставьте свои данные.">
+  <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
   <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
@@ -12,7 +14,7 @@
 <header class="header">
   <div class="wrap header__inner">
     <a class="brand" href="#" data-nav="catalog">
-      <span class="brand__mark">◈</span>
+      <img class="brand__mark" src="img/favicon.svg" alt="" width="34" height="34">
       <span class="brand__text">Совместный заказ<b>dōTERRA</b></span>
     </a>
     <button class="cart-btn" data-nav="cart" type="button">
@@ -26,8 +28,19 @@
 <main class="view" data-view="catalog">
   <div class="wrap">
     <section class="intro">
-      <h1>Выберите, что заказываем</h1>
-      <p>Отметьте количество нужных позиций, потом перейдите в корзину и оставьте свои данные.</p>
+      <h1>Совместный заказ dōTERRA из Китая</h1>
+      <p class="intro__lead">
+        Приглашаю принять участие в сборном заказе масел с официального сайта dōTERRA.
+        Отметьте количество нужных позиций, перейдите в корзину и оставьте свои данные —
+        после учёта вашей заявки я пришлю полную стоимость.
+      </p>
+      <ul class="intro__facts">
+        <li>Сумма в корзине — <b>без учёта отправки</b> в ваш город.</li>
+        <li>Доставка ориентировочно до конца сентября 2026 в Москву, оттуда в регионы — СДЭК или Почтой России.</li>
+        <li>В Европу могу привезти в конце октября.</li>
+        <li>Баллы за масла с сайта dōTERRA в ваш объём не идут.</li>
+      </ul>
+      <p class="intro__deadline">Приём заявок до 30 сентября включительно</p>
     </section>
 
     <div class="grid" data-products></div>

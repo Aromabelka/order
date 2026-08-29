@@ -42,7 +42,7 @@ button{font:inherit;color:inherit}
 }
 .header__inner{display:flex;align-items:center;justify-content:space-between;gap:16px;height:60px}
 .brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:inherit}
-.brand__mark{color:var(--accent);font-size:20px}
+.brand__mark{width:34px;height:34px;border-radius:9px;display:block}
 .brand__text{display:flex;flex-direction:column;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-soft)}
 .brand__text b{font-size:17px;letter-spacing:0;text-transform:none;color:var(--ink)}
 .cart-btn{
@@ -58,8 +58,23 @@ button{font:inherit;color:inherit}
 }
 
 /* ---------- каталог ---------- */
-.intro{padding:32px 0 20px}
-.intro p{color:var(--ink-soft);margin:0;max-width:52ch}
+.intro{padding:32px 0 24px;max-width:62ch}
+.intro__lead{color:var(--ink-soft);margin:0}
+.intro__facts{
+  list-style:none;margin:16px 0 0;padding:0;
+  color:var(--ink-soft);font-size:15px;
+}
+.intro__facts li{position:relative;padding-left:20px;margin:7px 0}
+.intro__facts li::before{
+  content:"";position:absolute;left:4px;top:9px;
+  width:5px;height:5px;border-radius:50%;background:var(--accent);
+}
+.intro__facts b{color:var(--ink)}
+.intro__deadline{
+  display:inline-block;margin:18px 0 0;
+  background:var(--accent-soft);color:var(--accent-dark);
+  border-radius:999px;padding:8px 16px;font-weight:600;
+}
 
 .grid{
   display:grid;gap:16px;

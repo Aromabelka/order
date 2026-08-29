@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Совместный заказ">
+  <rect width="64" height="64" rx="15" fill="#3f6b52"/>
+  <!-- капля -->
+  <path d="M32 8s16 18 16 30a16 16 0 0 1-32 0C16 26 32 8 32 8z" fill="#faf8f5"/>
+  <!-- лист внутри капли -->
+  <g transform="translate(32 40) rotate(-20)">
+    <path d="M0-11.5C10.5-6 10.5 6 0 11.5-4.5 4-4.5-4 0-11.5z" fill="#3f6b52"/>
+    <path d="M0 11.5C2.5 4 3.5-3.5 0-11.5" stroke="#faf8f5" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+  </g>
+</svg>
