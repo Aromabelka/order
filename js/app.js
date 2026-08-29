@@ -2,6 +2,7 @@
   "use strict";
 
   var CART_KEY = "skladchina.cart.v1";
+  var FORM_KEY = "skladchina.customer.v1";
   var CURRENCY = (window.CONFIG && window.CONFIG.CURRENCY) || "₽";
   var PRODUCTS = window.PRODUCTS || [];
   var byId = {};
@@ -382,6 +383,33 @@
 
   var form = $("[data-order-form]");
 
+  /* ---------------- данные покупателя ---------------- */
+
+  function formFields() {
+    return $$("input, textarea", form).filter(function (node) { return node.name; });
+  }
+
+  function saveCustomer() {
+    var data = {};
+    formFields().forEach(function (node) { data[node.name] = node.value; });
+    try { localStorage.setItem(FORM_KEY, JSON.stringify(data)); } catch (e) {}
+  }
+
+  function loadCustomer() {
+    var data;
+    try { data = JSON.parse(localStorage.getItem(FORM_KEY) || "{}"); } catch (e) { return; }
+    formFields().forEach(function (node) {
+      if (typeof data[node.name] === "string") node.value = data[node.name];
+    });
+  }
+
+  function forgetCustomer() {
+    try { localStorage.removeItem(FORM_KEY); } catch (e) {}
+  }
+
+  form.addEventListener("input", saveCustomer);
+  form.addEventListener("change", saveCustomer);
+
   form.addEventListener("input", function (e) {
     if (fieldOf(e.target) && fieldOf(e.target).classList.contains("field--invalid")) validateField(e.target);
   });
@@ -444,6 +472,7 @@
       cart = {};
       save();
       form.reset();
+      forgetCustomer();
       $("[data-order-id]").textContent = res.orderId || "принят";
       render();
       show("done");
@@ -483,5 +512,6 @@
 
   /* ---------------- старт ---------------- */
 
+  loadCustomer();
   render();
 })();
