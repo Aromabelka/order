@@ -6,7 +6,7 @@
 
 /** Меняется при каждой правке скрипта. Видно по адресу /exec — так проверяется,
  *  что развёрнута свежая версия, а не предыдущая. */
-var SCRIPT_VERSION = 9;
+var SCRIPT_VERSION = 10;
 
 /** Имя отправителя в письме с подтверждением. Адрес — тот аккаунт Google,
  *  из-под которого развёрнут скрипт: на него же придут ответы покупателей. */
@@ -107,18 +107,42 @@ function doPost(e) {
     });
 
     // Письмо — дело десятое: если почта откажет, заказ всё равно уже записан.
+    var mail = 'ok';
     try {
       sendConfirmation(orderId, c, items, order.total || 0);
     } catch (mailErr) {
-      console.error('Письмо не ушло: ' + mailErr);
+      mail = String(mailErr);
+      console.error('Письмо не ушло: ' + mail);
     }
 
-    return json({ ok: true, orderId: orderId });
+    return json({ ok: true, orderId: orderId, mail: mail });
   } catch (err) {
     return json({ ok: false, error: String(err) });
   } finally {
     lock.releaseLock();
   }
+}
+
+/**
+ * Выдать скрипту разрешение на почту.
+ *
+ * Запустите эту функцию в редакторе (кнопка «Выполнить») — Google спросит доступ
+ * к отправке писем от вашего имени. Согласитесь, и на ваш же адрес придёт письмо.
+ * После этого разверните новую версию, и подтверждения пойдут покупателям.
+ */
+function testMail() {
+  var me = Session.getEffectiveUser().getEmail();
+
+  MailApp.sendEmail({
+    to: me,
+    name: MAIL_FROM_NAME,
+    subject: 'Проверка отправки писем',
+    body: 'Если вы это читаете, скрипт умеет отправлять почту.\n' +
+          'Осталось писем на сегодня: ' + MailApp.getRemainingDailyQuota()
+  });
+
+  console.log('Письмо отправлено на ' + me +
+              '. Осталось писем сегодня: ' + MailApp.getRemainingDailyQuota());
 }
 
 /** Письмо покупателю: что заказано, на какую сумму и куда везём. */
