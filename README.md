@@ -39,6 +39,12 @@ make serve
 
 и открыть http://localhost:8000 (другой порт — `make serve PORT=8080`)
 
+## Деплой бэкенда с компьютера
+
+Код действующего бэкенда скачивается из Google Apps Script в отдельную
+локальную папку. Порядок установки `clasp`, входа и обновления развёртывания
+описан в [apps-script/README.md](apps-script/README.md).
+
 ## Публикация на GitHub Pages
 
 **Settings → Pages → Source: Deploy from a branch → Branch: `main`, папка `/ (root)` → Save.**
