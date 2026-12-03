@@ -5,25 +5,24 @@
   var FORM_KEY = "skladchina.customer.v1";
   var CURRENCY = (window.CONFIG && window.CONFIG.CURRENCY) || "₽";
   var accountFieldsSupported = false;
-  var PRODUCTS = window.PRODUCTS || [];
-  var byId = {};
-  PRODUCTS.forEach(function (p) { byId[p.id] = p; });
+  var products = [];
+  var byId = Object.create(null);
 
   /* ---------------- корзина ---------------- */
 
-  var cart = load();
+  var cart = Object.create(null);
 
   function load() {
     try {
       var raw = JSON.parse(localStorage.getItem(CART_KEY) || "{}");
-      var clean = {};
+      var clean = Object.create(null);
       Object.keys(raw).forEach(function (id) {
         var qty = parseInt(raw[id], 10);
         if (byId[id] && qty > 0) clean[id] = qty;   // товары, которых больше нет, отсеиваем
       });
       return clean;
     } catch (e) {
-      return {};
+      return Object.create(null);
     }
   }
 
@@ -137,25 +136,24 @@
     var grid = $("[data-products]");
     grid.textContent = "";
 
-    if (!PRODUCTS.length) {
+    if (!products.length) {
       grid.appendChild(el("p", "empty", "Товары ещё не добавлены."));
       return;
     }
 
-    PRODUCTS.forEach(function (p) {
+    products.forEach(function (p) {
       var qty = cart[p.id] || 0;
       var card = el("article", "card" + (qty ? " card--picked" : ""));
 
       var body = el("div", "card__body");
       body.appendChild(el("h3", "card__name", p.name));
-      var short = (p.sheetDescription && p.sheetDescription.short) || p.desc;
-      if (short) {
+      if (p.short) {
         var desc = el("p", "card__desc");
-        appendDescription(desc, short);
+        appendDescription(desc, p.short);
         body.appendChild(desc);
       }
 
-      if ((p.sheetDescription && p.sheetDescription.full) || (p.details && p.details.length) || p.link) {
+      if (p.full || p.link) {
         var more = el("button", "link card__more", "Подробнее");
         more.type = "button";
         more.addEventListener("click", function () { openDetails(p.id); });
@@ -296,8 +294,7 @@
     box.appendChild(el("div", "card__price", money(p.price)));
 
     var text = el("div", "modal__text");
-    var full = (p.sheetDescription && p.sheetDescription.full) || (p.details || []).join("\n");
-    renderText(text, full);
+    renderText(text, p.full);
     box.appendChild(text);
 
     if (p.link) {
@@ -336,11 +333,12 @@
     items.forEach(function (l) {
       var li = el("li", "cart-item");
 
-      var img = document.createElement("img");
-      img.className = "cart-item__img";
-      img.src = l.image || "";
-      img.alt = "";
-      img.addEventListener("error", function () { img.style.visibility = "hidden"; });
+      var img = el(l.image ? "img" : "span", "cart-item__img");
+      if (l.image) {
+        img.src = l.image;
+        img.alt = "";
+        img.addEventListener("error", function () { img.style.visibility = "hidden"; });
+      }
       li.appendChild(img);
 
       var main = el("div", "cart-item__main");
@@ -389,7 +387,7 @@
     modal.root.hidden = true;
     document.body.classList.remove("is-locked");
     $$("[data-view]").forEach(function (node) { node.hidden = node.getAttribute("data-view") !== view; });
-    $("[data-totalbar]").hidden = !(count() > 0 && view === "catalog");
+    $("[data-totalbar]").hidden = $("[data-products]").hidden || count() === 0 || view !== "catalog";
     window.scrollTo(0, 0);
   }
 
@@ -564,7 +562,7 @@
     btn.textContent = "Отправляем…";
 
     send(order).then(function (res) {
-      cart = {};
+      cart = Object.create(null);
       save();
       form.reset();
       forgetCustomer();
@@ -608,61 +606,52 @@
 
   /* ---------------- каталог из таблицы ---------------- */
 
-  /**
-   * Актуальные цены, склады, описания и порядок берём из «Прайса». Пока ответ
-   * не получен, используем данные из products.js.
-   */
-  function refreshCatalog() {
+  /** Применяет данные «Прайса» перед первой отрисовкой каталога. */
+  async function refreshCatalog() {
     var url = (window.CONFIG && window.CONFIG.ORDER_ENDPOINT) || "";
-    if (!url) return;
+    if (!url) throw new Error("Не задан URL каталога");
 
-    fetch(url, { cache: "no-store" }).then(function (r) {
-      return r.json();
-    }).then(function (data) {
-      if (!data || !data.ok) return;
-      accountFieldsSupported = data.accountFields === true;
-
-      var changed = false;
-      PRODUCTS.forEach(function (p) {
-        var price = Number(data.prices && data.prices[p.id]);
-        if (isFinite(price) && price > 0 && price !== p.price) {
-          p.price = price;
-          changed = true;
-        }
-        if (data.warehouses) {
-          var warehouse = data.warehouses[p.id] || "";
-          if (warehouse !== p.warehouse) {
-            p.warehouse = warehouse;
-            changed = true;
-          }
-        }
-        if (data.descriptions && data.descriptions[p.id]) {
-          p.sheetDescription = data.descriptions[p.id];
-          changed = true;
-        }
-      });
-      if (Array.isArray(data.productOrder)) {
-        var ranks = new Map(data.productOrder.map(function (id, index) { return [id, index]; }));
-        var fallbackRank = data.productOrder.length;
-        var sorted = PRODUCTS.slice().sort(function (a, b) {
-          var first = ranks.has(a.id) ? ranks.get(a.id) : fallbackRank;
-          var second = ranks.has(b.id) ? ranks.get(b.id) : fallbackRank;
-          return first - second;
-        });
-        if (sorted.some(function (p, index) { return p !== PRODUCTS[index]; })) {
-          PRODUCTS = sorted;
-          changed = true;
-        }
+    var controller = new AbortController();
+    var timer = setTimeout(function () { controller.abort(); }, 20000);
+    var data;
+    try {
+      var response = await fetch(url, { cache: "no-store", signal: controller.signal });
+      if (!response.ok) throw new Error("HTTP " + response.status);
+      data = await response.json();
+      if (!data || !data.ok || !Array.isArray(data.products)) {
+        throw new Error((data && data.error) || "Некорректный ответ сервера");
       }
-      if (changed) render();
-    }).catch(function (err) {
-      console.warn("Не удалось обновить каталог из таблицы:", err);
-    });
+    } finally {
+      clearTimeout(timer);
+    }
+
+    accountFieldsSupported = data.accountFields === true;
+    products = data.products;
+    products.forEach(function (product) { byId[product.id] = product; });
   }
 
   /* ---------------- старт ---------------- */
 
-  loadCustomer();
-  render();
-  refreshCatalog();
+  async function start() {
+    loadCustomer();
+    try {
+      await refreshCatalog();
+    } catch (err) {
+      console.warn("Не удалось обновить каталог из таблицы:", err);
+      $("[data-catalog-loading]").hidden = true;
+      $("[data-catalog-error]").hidden = false;
+      return;
+    }
+
+    cart = load();
+    render();
+    var grid = $("[data-products]");
+    grid.hidden = false;
+    grid.removeAttribute("aria-busy");
+    $("[data-catalog-loading]").hidden = true;
+    $(".cart-btn").disabled = false;
+  }
+
+  $("[data-catalog-retry]").addEventListener("click", function () { window.location.reload(); });
+  start();
 })();

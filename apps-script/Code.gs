@@ -6,7 +6,7 @@
 
 /** Меняется при каждой правке скрипта. Видно по адресу /exec — так проверяется,
  *  что развёрнута свежая версия, а не предыдущая. */
-var SCRIPT_VERSION = 15;
+var SCRIPT_VERSION = 17;
 
 /** Имя отправителя в письме с подтверждением. Адрес — тот аккаунт Google,
  *  из-под которого развёрнут скрипт: на него же придут ответы покупателей. */
@@ -37,34 +37,8 @@ var COL_ORDER_ID       = 2;  // «Номер заказа»    на листе �
 var COL_ORDER_CUSTOMER = 3;  // «ФИО»             на листе «Заказы»
 var COL_ORDER_TELEGRAM = 6;  // «Телеграм»        на листе «Заказы»
 var COL_ORDER_ADDRESS  = 7;  // «Адрес доставки»  на листе «Заказы»
-var HEADERS_PRICES = ['Код товара (не менять)', 'Товар', 'Цена', 'Склад'];
-
-/**
- * Чем заполняется лист «Прайс», когда его ещё нет.
- * Дальше цены живут в таблице: правки здесь на сайт уже не влияют.
- */
-var DEFAULT_PRICES = [
-  ["deep-blue-rub", "Deep Blue™ Rub, крем 80 г", 2850],
-  ["mask-magnolia", "Маски с маслом магнолии, 6 × 25 г", 2250],
-  ["mask-ylang-ylang", "Маски с маслом иланг-иланг, 6 × 25 г", 2250],
-  ["salubelle-essence", "Salubelle Rejuvenating, эссенция 100 мл", 4500],
-  ["salubelle-cream", "Salubelle Radiant Cream, 50 мл / 80 г", 5800],
-  ["salubelle-cleanser", "Salubelle™ для умывания, 80 г", 3800],
-  ["salubelle-set", "Набор Salubelle", 11000],
-  ["salubelle-mask", "Salubelle Revitalizing Mask, 5 × 35 г", 5550],
-  ["hydrating-cream", "Hydrating Cream, 48 г", 4100],
-  ["facial-cleanser", "Facial Cleanser, умывалка 118 мл", 2100],
-  ["makeup-remover", "Makeup Remover, 100 мл", 2900],
-  ["rose-hydrosol", "Обогащённый гидролат розы", 4150],
-  ["night-cream-mask", "Крем-маска ночная, 50 мл / 80 г", 7000],
-  ["coconut-oil", "Fractionated Coconut Oil, 115 мл", 1600],
-  ["oil-schisandra", "Эфирное масло лимонника (Schisandra), 5 мл", 15400],
-  ["oil-mugwort", "Эфирное масло полыни, 15 мл", 8500],
-  ["oil-manuka", "Эфирное масло мануки, 5 мл", 5800],
-  ["terravitality-drink", "TerraVitality Drink, 30 мл × 30", 10000],
-  ["terragummy", "TerraGummy, 60 мармеладок", 3000],
-  ["shampoo-conditioner", "Шампунь и кондиционер, 2 × 480 мл", 5100]
-];
+var HEADERS_PRICES = ['Код товара (не менять)', 'Товар', 'Цена', 'Склад',
+                      'Краткое описание', 'Полное описание', 'Фото', 'Ссылка'];
 
 function doPost(e) {
   var lock = LockService.getScriptLock();
@@ -267,7 +241,7 @@ function nextOrderNumber(orders) {
 }
 
 /**
- * Отдаёт сайту цены, склады, описания и порядок товаров с листа «Прайс».
+ * Отдаёт сайту каталог с листа «Прайс».
  * Этот же адрес можно открыть в браузере, чтобы проверить, что скрипт опубликован.
  */
 function doGet() {
@@ -278,6 +252,8 @@ function doGet() {
       version: SCRIPT_VERSION,
       message: 'Приём заказов работает',
       accountFields: true,
+      products: catalog.products,
+      // Поля для страниц, открытых до обновления фронтенда.
       prices: catalog.prices,
       warehouses: catalog.warehouses,
       descriptions: catalog.descriptions,
@@ -288,51 +264,88 @@ function doGet() {
   }
 }
 
-/** Читает каталог. Описания привязаны к коду из того же снимка ячеек. */
+/** Строка с уникальным кодом, названием и положительной ценой становится карточкой. */
 function readCatalog() {
-  var sh = priceSheet(SpreadsheetApp.getActiveSpreadsheet());
+  var sh = sheet(SpreadsheetApp.getActiveSpreadsheet(), SHEET_PRICES, HEADERS_PRICES);
   var range = sh.getDataRange();
   var rows = range.getValues();
-  var prices = Object.create(null);
-  var warehouses = Object.create(null);
-  var productOrder = new Set();
   var headers = rows[0].map(function (header) { return String(header).trim(); });
   var warehouseColumn = headers.indexOf('Склад');
-
-  for (var i = 1; i < rows.length; i++) {          // первая строка — заголовки
-    var id = String(rows[i][0]).trim();
-    if (!id) continue;
-    productOrder.add(id);
-    var price = Number(rows[i][2]);
-    if (isFinite(price) && price > 0) prices[id] = price;
-    if (warehouseColumn !== -1) {
-      var warehouse = String(rows[i][warehouseColumn]).trim();
-      if (warehouse) warehouses[id] = warehouse;
-    }
-  }
-  var hasDescriptions = headers.indexOf('Краткое описание') !== -1 || headers.indexOf('Полное описание') !== -1;
-  return {
-    prices: prices,
-    warehouses: warehouses,
-    descriptions: hasDescriptions ? readDescriptions(range.getRichTextValues()) : {},
-    productOrder: Array.from(productOrder)
+  // Форматированные ячейки читаются отдельно и сопоставляются по коду товара.
+  var textById = readProductTextFields(range.getRichTextValues());
+  var catalog = {
+    products: [],
+    prices: Object.create(null),
+    warehouses: Object.create(null),
+    descriptions: Object.create(null),
+    productOrder: []
   };
+
+  for (var i = 1; i < rows.length; i++) {
+    var id = String(rows[i][0]).trim();
+    var name = String(rows[i][1]).trim();
+    var price = Number(rows[i][2]);
+    if (!id || !name || !isFinite(price) || price <= 0 ||
+        Object.prototype.hasOwnProperty.call(catalog.prices, id)) continue;
+
+    var warehouse = warehouseColumn === -1 ? '' : String(rows[i][warehouseColumn]).trim();
+    var text = textById[id] || {};
+    catalog.products.push({
+      id: id,
+      name: name,
+      price: price,
+      warehouse: warehouse,
+      short: text.short || '',
+      full: text.full || '',
+      image: text.image || '',
+      link: text.link || ''
+    });
+    catalog.productOrder.push(id);
+    catalog.prices[id] = price;
+    if (warehouse) catalog.warehouses[id] = warehouse;
+    if (text.short || text.full) catalog.descriptions[id] = { short: text.short, full: text.full };
+  }
+  return catalog;
 }
 
-function readDescriptions(rows) {
+function readProductTextFields(rows) {
   var headers = rows[0].map(function (cell) { return cell ? cell.getText().trim() : ''; });
   var shortColumn = headers.indexOf('Краткое описание');
   var fullColumn = headers.indexOf('Полное описание');
-  var descriptions = Object.create(null);
+  var photoColumn = headers.indexOf('Фото');
+  var linkColumn = headers.indexOf('Ссылка');
+  var result = Object.create(null);
+
   for (var i = 1; i < rows.length; i++) {
     var row = rows[i];
     var id = row[0] && row[0].getText().trim();
-    if (!id) continue;
-    var short = descriptionCell(row[shortColumn]);
-    var full = descriptionCell(row[fullColumn]);
-    if (short || full) descriptions[id] = { short: short, full: full };
+    if (!id || result[id]) continue;
+    result[id] = {
+      short: descriptionCell(row[shortColumn]),
+      full: descriptionCell(row[fullColumn]),
+      image: driveImageUrl(cellUrl(row[photoColumn])),
+      link: cellUrl(row[linkColumn])
+    };
   }
-  return descriptions;
+  return result;
+}
+
+function cellUrl(cell) {
+  if (!cell) return '';
+  var url = (cell.getLinkUrl() || cell.getText()).trim();
+  return /^https?:\/\//i.test(url) ? url : '';
+}
+
+/** Преобразует ссылку на просмотр файла Drive в URL изображения. */
+function driveImageUrl(url) {
+  var match = url.match(/^https:\/\/drive\.google\.com\/file\/d\/([A-Za-z0-9_-]+)(?:[/?#]|$)/i);
+  if (!match && /^https:\/\/(?:drive\.google\.com\/(?:uc|open|thumbnail)|drive\.usercontent\.google\.com\/download)\?/i.test(url)) {
+    match = url.match(/[?&]id=([A-Za-z0-9_-]+)(?:[&#]|$)/i);
+  }
+  if (!match) return '';
+  var key = url.match(/[?&]resourcekey=([A-Za-z0-9_-]+)(?:[&#]|$)/i);
+  return 'https://drive.google.com/thumbnail?id=' + match[1] + '&sz=w900' +
+    (key ? '&resourcekey=' + key[1] : '');
 }
 
 function descriptionCell(cell) {
@@ -351,22 +364,6 @@ function descriptionCell(cell) {
     }
   });
   return formats.length ? { text: text, formats: formats } : text;
-}
-
-/** Лист «Прайс»: при первом обращении создаётся и заполняется текущими ценами. */
-function priceSheet(ss) {
-  var sh = ss.getSheetByName(SHEET_PRICES);
-  if (sh) return sh;
-
-  sh = ss.insertSheet(SHEET_PRICES);
-  sh.appendRow(HEADERS_PRICES);
-  sh.getRange(1, 1, 1, HEADERS_PRICES.length).setFontWeight('bold');
-  sh.setFrozenRows(1);
-  sh.getRange(2, 1, DEFAULT_PRICES.length, 3).setValues(DEFAULT_PRICES);
-  sh.setColumnWidth(1, 190);
-  sh.setColumnWidth(2, 320);
-  sh.getRange(2, 1, DEFAULT_PRICES.length, 1).setFontColor('#999999');
-  return sh;
 }
 
 /**

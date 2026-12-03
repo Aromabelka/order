@@ -7,7 +7,7 @@
   <meta name="description" content="Форма совместного заказа: выберите товары и оставьте свои данные.">
   <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
-  <link rel="stylesheet" href="css/styles.css?v=5">
+  <link rel="stylesheet" href="css/styles.css?v=6">
 </head>
 <body>
 
@@ -17,7 +17,7 @@
       <img class="brand__mark" src="img/favicon.svg" alt="" width="34" height="34">
       <span class="brand__text">Совместный заказ<b>dōTERRA</b></span>
     </a>
-    <button class="cart-btn" data-nav="cart" type="button">
+    <button class="cart-btn" data-nav="cart" type="button" disabled>
       Корзина
       <span class="cart-btn__count" data-cart-count>0</span>
     </button>
@@ -42,7 +42,13 @@
       <p class="intro__deadline">Приём заявок до 15 декабря, 19:00 МСК</p>
     </section>
 
-    <div class="grid" data-products></div>
+    <p class="catalog-status" data-catalog-loading role="status">
+      <span class="catalog-spinner" aria-hidden="true"></span>Загружаем каталог…
+    </p>
+    <p class="catalog-status" data-catalog-error role="status" hidden>
+      Не удалось загрузить каталог. <button class="link" type="button" data-catalog-retry>Повторить</button>
+    </p>
+    <div class="grid" data-products aria-busy="true" hidden></div>
   </div>
 </main>
 
@@ -183,7 +189,6 @@
 </div>
 
 <script src="js/config.js"></script>
-<script src="js/products.js?v=2"></script>
-<script src="js/app.js?v=6"></script>
+<script src="js/app.js?v=8"></script>
 </body>
 </html>
