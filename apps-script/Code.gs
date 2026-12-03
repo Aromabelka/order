@@ -6,7 +6,7 @@
 
 /** Меняется при каждой правке скрипта. Видно по адресу /exec — так проверяется,
  *  что развёрнута свежая версия, а не предыдущая. */
-var SCRIPT_VERSION = 14;
+var SCRIPT_VERSION = 15;
 
 /** Имя отправителя в письме с подтверждением. Адрес — тот аккаунт Google,
  *  из-под которого развёрнут скрипт: на него же придут ответы покупателей. */
@@ -267,7 +267,7 @@ function nextOrderNumber(orders) {
 }
 
 /**
- * Отдаёт сайту цены, склады и порядок товаров с листа «Прайс».
+ * Отдаёт сайту цены, склады, описания и порядок товаров с листа «Прайс».
  * Этот же адрес можно открыть в браузере, чтобы проверить, что скрипт опубликован.
  */
 function doGet() {
@@ -280,6 +280,7 @@ function doGet() {
       accountFields: true,
       prices: catalog.prices,
       warehouses: catalog.warehouses,
+      descriptions: catalog.descriptions,
       productOrder: catalog.productOrder
     });
   } catch (err) {
@@ -287,14 +288,16 @@ function doGet() {
   }
 }
 
-/** Читает цены, склады и коды товаров в порядке строк. */
+/** Читает каталог. Описания привязаны к коду из того же снимка ячеек. */
 function readCatalog() {
   var sh = priceSheet(SpreadsheetApp.getActiveSpreadsheet());
-  var rows = sh.getDataRange().getValues();
+  var range = sh.getDataRange();
+  var rows = range.getValues();
   var prices = Object.create(null);
   var warehouses = Object.create(null);
   var productOrder = new Set();
-  var warehouseColumn = rows[0].map(function (header) { return String(header).trim(); }).indexOf('Склад');
+  var headers = rows[0].map(function (header) { return String(header).trim(); });
+  var warehouseColumn = headers.indexOf('Склад');
 
   for (var i = 1; i < rows.length; i++) {          // первая строка — заголовки
     var id = String(rows[i][0]).trim();
@@ -307,7 +310,47 @@ function readCatalog() {
       if (warehouse) warehouses[id] = warehouse;
     }
   }
-  return { prices: prices, warehouses: warehouses, productOrder: Array.from(productOrder) };
+  var hasDescriptions = headers.indexOf('Краткое описание') !== -1 || headers.indexOf('Полное описание') !== -1;
+  return {
+    prices: prices,
+    warehouses: warehouses,
+    descriptions: hasDescriptions ? readDescriptions(range.getRichTextValues()) : {},
+    productOrder: Array.from(productOrder)
+  };
+}
+
+function readDescriptions(rows) {
+  var headers = rows[0].map(function (cell) { return cell ? cell.getText().trim() : ''; });
+  var shortColumn = headers.indexOf('Краткое описание');
+  var fullColumn = headers.indexOf('Полное описание');
+  var descriptions = Object.create(null);
+  for (var i = 1; i < rows.length; i++) {
+    var row = rows[i];
+    var id = row[0] && row[0].getText().trim();
+    if (!id) continue;
+    var short = descriptionCell(row[shortColumn]);
+    var full = descriptionCell(row[fullColumn]);
+    if (short || full) descriptions[id] = { short: short, full: full };
+  }
+  return descriptions;
+}
+
+function descriptionCell(cell) {
+  if (!cell) return '';
+  var text = cell.getText();
+  if (!text.trim()) return '';
+
+  var formats = [];
+  cell.getRuns().forEach(function (run) {
+    var style = run.getTextStyle();
+    var bold = style.isBold();
+    var italic = style.isItalic();
+    var url = run.getLinkUrl();
+    if (bold || italic || url) {
+      formats.push({ start: run.getStartIndex(), end: run.getEndIndex(), bold: bold, italic: italic, url: url });
+    }
+  });
+  return formats.length ? { text: text, formats: formats } : text;
 }
 
 /** Лист «Прайс»: при первом обращении создаётся и заполняется текущими ценами. */

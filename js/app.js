@@ -148,9 +148,14 @@
 
       var body = el("div", "card__body");
       body.appendChild(el("h3", "card__name", p.name));
-      if (p.desc) body.appendChild(el("p", "card__desc", p.desc));
+      var short = (p.sheetDescription && p.sheetDescription.short) || p.desc;
+      if (short) {
+        var desc = el("p", "card__desc");
+        appendDescription(desc, short);
+        body.appendChild(desc);
+      }
 
-      if ((p.details && p.details.length) || p.link) {
+      if ((p.sheetDescription && p.sheetDescription.full) || (p.details && p.details.length) || p.link) {
         var more = el("button", "link card__more", "Подробнее");
         more.type = "button";
         more.addEventListener("click", function () { openDetails(p.id); });
@@ -213,16 +218,65 @@
     if (e.key === "Escape" && openId) closeDetails();
   });
 
-  /** Строки, начинающиеся с «• », собираются в список, остальные — абзацы. */
-  function renderText(box, list) {
+  function descriptionText(description) {
+    return typeof description === "string" ? description : description.text;
+  }
+
+  function appendDescription(box, description, start, end) {
+    var text = descriptionText(description);
+    var offset = start === undefined ? 0 : start;
+    var limit = end === undefined ? text.length : end;
+
+    (description.formats || []).forEach(function (format) {
+      var from = Math.max(offset, format.start);
+      var to = Math.min(limit, format.end);
+      if (from >= to) return;
+      box.appendChild(document.createTextNode(text.slice(offset, from)));
+      var node = document.createTextNode(text.slice(from, to));
+      if (format.bold) {
+        var strong = el("strong");
+        strong.appendChild(node);
+        node = strong;
+      }
+      if (format.italic) {
+        var emphasis = el("em");
+        emphasis.appendChild(node);
+        node = emphasis;
+      }
+      if (/^https?:\/\//i.test(format.url || "")) {
+        var link = el("a");
+        link.appendChild(node);
+        link.href = format.url;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        node = link;
+      }
+      box.appendChild(node);
+      offset = to;
+    });
+    box.appendChild(document.createTextNode(text.slice(offset, limit)));
+  }
+
+  /** Строки с «• » образуют список, остальные — абзацы. */
+  function renderText(box, description) {
     var ul = null;
-    (list || []).forEach(function (line) {
+    var offset = 0;
+    descriptionText(description).split("\n").forEach(function (rawLine) {
+      var line = rawLine.replace(/\r$/, "");
+      var start = offset;
+      var end = offset + line.length;
+      offset += rawLine.length + 1;
       if (line.indexOf("• ") === 0) {
         if (!ul) { ul = el("ul", "modal__list"); box.appendChild(ul); }
-        ul.appendChild(el("li", null, line.slice(2)));
+        var li = el("li");
+        appendDescription(li, description, start + 2, end);
+        ul.appendChild(li);
       } else {
         ul = null;
-        box.appendChild(el("p", null, line));
+        if (!line.trim()) return;
+        var paragraph = el("p");
+        appendDescription(paragraph, description, start, end);
+        box.appendChild(paragraph);
       }
     });
   }
@@ -242,7 +296,8 @@
     box.appendChild(el("div", "card__price", money(p.price)));
 
     var text = el("div", "modal__text");
-    renderText(text, p.details);
+    var full = (p.sheetDescription && p.sheetDescription.full) || (p.details || []).join("\n");
+    renderText(text, full);
     box.appendChild(text);
 
     if (p.link) {
@@ -554,7 +609,7 @@
   /* ---------------- каталог из таблицы ---------------- */
 
   /**
-   * Актуальные цены, склады и порядок берём из «Прайса». Пока ответ
+   * Актуальные цены, склады, описания и порядок берём из «Прайса». Пока ответ
    * не получен, используем данные из products.js.
    */
   function refreshCatalog() {
@@ -580,6 +635,10 @@
             p.warehouse = warehouse;
             changed = true;
           }
+        }
+        if (data.descriptions && data.descriptions[p.id]) {
+          p.sheetDescription = data.descriptions[p.id];
+          changed = true;
         }
       });
       if (Array.isArray(data.productOrder)) {
