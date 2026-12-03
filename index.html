@@ -7,7 +7,7 @@
   <meta name="description" content="Форма совместного заказа: выберите товары и оставьте свои данные.">
   <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
-  <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/styles.css?v=4">
 </head>
 <body>
 
@@ -28,7 +28,7 @@
 <main class="view" data-view="catalog">
   <div class="wrap">
     <section class="intro">
-      <h1>Совместный заказ dōTERRA из Китая</h1>
+      <h1>Совместный заказ dōTERRA</h1>
       <p class="intro__lead">
         Приглашаю принять участие в сборном заказе масел с официального сайта dōTERRA.
         Отметьте количество нужных позиций, перейдите в корзину и оставьте свои данные —
@@ -36,11 +36,10 @@
       </p>
       <ul class="intro__facts">
         <li>Сумма в корзине — <b>без учёта отправки</b> в ваш город.</li>
-        <li>Доставка ориентировочно до конца сентября 2026 в Москву, оттуда в регионы — СДЭК или Почтой России.</li>
-        <li>В Европу могу привезти в конце октября.</li>
-        <li>Баллы за масла с сайта dōTERRA в ваш объём не идут.</li>
+        <li>Доставка в Москву ориентировочно до конца января 2027 года, оттуда в регионы — СДЭК или Почтой России.</li>
+        <li>Баллы за масла со склада dōTERRA в <strong>США идут в ваш объём</strong>. Масла со склада в Китае баллов не дают.</li>
       </ul>
-      <p class="intro__deadline">Приём заявок до пятницы 4 сентября, 19:00 МСК</p>
+      <p class="intro__deadline">Приём заявок до 15 декабря, 19:00 МСК</p>
     </section>
 
     <div class="grid" data-products></div>
@@ -92,6 +91,18 @@
         </label>
 
         <label class="field">
+          <span class="field__label">ID личного кабинета doTerra <span class="field__hint">необязательно</span></span>
+          <input name="doterraId" type="text" inputmode="numeric">
+          <span class="field__error" data-error></span>
+        </label>
+
+        <label class="field">
+          <span class="field__label">Дата рождения <span class="field__hint">необязательно</span></span>
+          <input name="birthDate" type="date" autocomplete="bday">
+          <span class="field__error" data-error></span>
+        </label>
+
+        <label class="field">
           <span class="field__label">Адрес доставки <i>*</i></span>
           <textarea name="address" rows="2" placeholder="Например: 125009 Москва Тверская 1 кв 5" required></textarea>
           <span class="field__error" data-error></span>
@@ -117,7 +128,7 @@
             <p>
               Отмечая галочку, вы даёте Вилиткевич Елене Леонидовне согласие на обработку
               ваших персональных данных: ФИО, номера телефона, электронной почты,
-              ника в телеграме и адреса доставки.
+              ника в телеграме, адреса доставки, ID личного кабинета doTerra и даты рождения.
             </p>
             <p>Цели обработки:</p>
             <ul>
@@ -172,7 +183,7 @@
 </div>
 
 <script src="js/config.js"></script>
-<script src="js/products.js"></script>
-<script src="js/app.js"></script>
+<script src="js/products.js?v=2"></script>
+<script src="js/app.js?v=5"></script>
 </body>
 </html>

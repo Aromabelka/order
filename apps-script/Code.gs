@@ -6,7 +6,7 @@
 
 /** Меняется при каждой правке скрипта. Видно по адресу /exec — так проверяется,
  *  что развёрнута свежая версия, а не предыдущая. */
-var SCRIPT_VERSION = 12;
+var SCRIPT_VERSION = 14;
 
 /** Имя отправителя в письме с подтверждением. Адрес — тот аккаунт Google,
  *  из-под которого развёрнут скрипт: на него же придут ответы покупателей. */
@@ -23,6 +23,7 @@ var SHEET_PRICES = 'Прайс';
 var HEADERS_ORDERS = ['Дата', 'Номер заказа', 'ФИО', 'Почта', 'Телефон', 'Телеграм',
                       'Адрес доставки', 'Пункт СДЭК', 'Комментарий', 'Позиций', 'Сумма', 'Состав заказа',
                       'Согласие на обработку данных'];
+var HEADERS_ACCOUNT = ['ID личного кабинета doTerra', 'Дата рождения'];
 var HEADERS_ITEMS  = ['Дата', 'Номер заказа', 'ФИО', 'Телеграм', 'Код товара', 'Товар',
                       'Цена', 'Количество', 'Сумма', 'Адрес доставки'];
 var COL_ITEM_ORDER    = 2;   // «Номер заказа» — по нему подтягивается всё из заказа
@@ -36,7 +37,7 @@ var COL_ORDER_ID       = 2;  // «Номер заказа»    на листе �
 var COL_ORDER_CUSTOMER = 3;  // «ФИО»             на листе «Заказы»
 var COL_ORDER_TELEGRAM = 6;  // «Телеграм»        на листе «Заказы»
 var COL_ORDER_ADDRESS  = 7;  // «Адрес доставки»  на листе «Заказы»
-var HEADERS_PRICES = ['Код товара (не менять)', 'Товар', 'Цена'];
+var HEADERS_PRICES = ['Код товара (не менять)', 'Товар', 'Цена', 'Склад'];
 
 /**
  * Чем заполняется лист «Прайс», когда его ещё нет.
@@ -78,22 +79,39 @@ function doPost(e) {
     }
 
     var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var doterraId = String(c.doterraId || '').trim();
+    var birthDate = String(c.birthDate || '').trim();
+    var now = new Date();
+    if (doterraId && !/^\d+$/.test(doterraId)) {
+      return json({ ok: false, error: 'Укажите ID личного кабинета цифрами' });
+    }
+    if (birthDate && !validBirthDate(birthDate, Utilities.formatDate(now, ss.getSpreadsheetTimeZone(), 'yyyy-MM-dd'))) {
+      return json({ ok: false, error: 'Укажите корректную дату рождения' });
+    }
+
     var orders = ordersSheet(ss);
     var items_ = itemsSheet(ss);
 
-    var now = new Date();
     var orderId = nextOrderNumber(orders);
 
     var summary = items.map(function (i) {
       return i.name + ' × ' + i.qty;
     }).join('; ');
 
-    orders.appendRow([
+    var orderRow = [
       now, orderId, asText(c.name), asText(c.email), asText(c.phone), asText(c.telegram),
       asText(c.address), asText(c.cdek), asText(c.comment),
       order.count || items.length, order.total || 0, summary,
       c.consent ? now : 'НЕ ДАНО'
-    ]);
+    ];
+    if (doterraId || birthDate) {
+      var accountColumns = accountOrderColumns(orders);
+      // Текст сохраняет ведущие нули ID и календарную дату без преобразования часового пояса.
+      while (orderRow.length <= Math.max.apply(null, accountColumns)) orderRow.push('');
+      if (doterraId) orderRow[accountColumns[0]] = "'" + doterraId;
+      if (birthDate) orderRow[accountColumns[1]] = "'" + birthDate;
+    }
+    orders.appendRow(orderRow);
 
     items.forEach(function (i) {
       var row = items_.getLastRow() + 1;
@@ -121,6 +139,12 @@ function doPost(e) {
   } finally {
     lock.releaseLock();
   }
+}
+
+function validBirthDate(value, today) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || value.slice(0, 4) === '0000' || value > today) return false;
+  var date = new Date(value + 'T00:00:00Z');
+  return !isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
 }
 
 /**
@@ -243,34 +267,47 @@ function nextOrderNumber(orders) {
 }
 
 /**
- * Отдаёт сайту актуальные цены с листа «Прайс».
+ * Отдаёт сайту цены, склады и порядок товаров с листа «Прайс».
  * Этот же адрес можно открыть в браузере, чтобы проверить, что скрипт опубликован.
  */
 function doGet() {
   try {
+    var catalog = readCatalog();
     return json({
       ok: true,
       version: SCRIPT_VERSION,
       message: 'Приём заказов работает',
-      prices: readPrices()
+      accountFields: true,
+      prices: catalog.prices,
+      warehouses: catalog.warehouses,
+      productOrder: catalog.productOrder
     });
   } catch (err) {
     return json({ ok: false, error: String(err) });
   }
 }
 
-/** Читает лист «Прайс» и возвращает { код товара: цена }. */
-function readPrices() {
+/** Читает цены, склады и коды товаров в порядке строк. */
+function readCatalog() {
   var sh = priceSheet(SpreadsheetApp.getActiveSpreadsheet());
   var rows = sh.getDataRange().getValues();
-  var prices = {};
+  var prices = Object.create(null);
+  var warehouses = Object.create(null);
+  var productOrder = new Set();
+  var warehouseColumn = rows[0].map(function (header) { return String(header).trim(); }).indexOf('Склад');
 
   for (var i = 1; i < rows.length; i++) {          // первая строка — заголовки
     var id = String(rows[i][0]).trim();
+    if (!id) continue;
+    productOrder.add(id);
     var price = Number(rows[i][2]);
-    if (id && isFinite(price) && price > 0) prices[id] = price;
+    if (isFinite(price) && price > 0) prices[id] = price;
+    if (warehouseColumn !== -1) {
+      var warehouse = String(rows[i][warehouseColumn]).trim();
+      if (warehouse) warehouses[id] = warehouse;
+    }
   }
-  return prices;
+  return { prices: prices, warehouses: warehouses, productOrder: Array.from(productOrder) };
 }
 
 /** Лист «Прайс»: при первом обращении создаётся и заполняется текущими ценами. */
@@ -326,6 +363,21 @@ function ordersSheet(ss) {
       .setFontWeight('bold');
   }
   return sh;
+}
+
+/** Находит или дописывает столбцы после существующих данных, сохраняя их порядок. */
+function accountOrderColumns(sh) {
+  var headers = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0];
+  return HEADERS_ACCOUNT.map(function (header) {
+    var index = headers.indexOf(header, HEADERS_ORDERS.length);
+    if (index !== -1) return index;
+
+    var column = headers.length + 1;
+    if (column > sh.getMaxColumns()) sh.insertColumnAfter(sh.getMaxColumns());
+    sh.getRange(1, column).setValue(header).setFontWeight('bold');
+    headers.push(header);
+    return column - 1;
+  });
 }
 
 /**

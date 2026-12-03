@@ -4,6 +4,7 @@
   var CART_KEY = "skladchina.cart.v1";
   var FORM_KEY = "skladchina.customer.v1";
   var CURRENCY = (window.CONFIG && window.CONFIG.CURRENCY) || "₽";
+  var accountFieldsSupported = false;
   var PRODUCTS = window.PRODUCTS || [];
   var byId = {};
   PRODUCTS.forEach(function (p) { byId[p.id] = p; });
@@ -124,7 +125,11 @@
     } else {
       placeholder(box);
     }
-    if (p.badge) box.appendChild(el("span", "badge", p.badge));
+    if (p.warehouse) {
+      var badge = el("span", "badge", p.warehouse);
+      badge.setAttribute("data-warehouse", p.warehouse);
+      box.appendChild(badge);
+    }
     return box;
   }
 
@@ -246,7 +251,7 @@
       a.href = p.link;
       a.target = "_blank";
       a.rel = "noopener noreferrer";
-      a.textContent = "Страница товара на doterra.com ↗";
+      a.textContent = "Страница товара ↗";
       box.appendChild(a);
     }
 
@@ -285,6 +290,8 @@
 
       var main = el("div", "cart-item__main");
       main.appendChild(el("div", "cart-item__name", l.name));
+      var warehouse = byId[l.id].warehouse;
+      if (warehouse) main.appendChild(el("div", "cart-item__price", "Склад: " + warehouse));
       main.appendChild(el("div", "cart-item__price", money(l.price) + " за штуку"));
       li.appendChild(main);
 
@@ -361,6 +368,14 @@
       if (!/^@?[a-zA-Z0-9_]{4,}$/.test(v.replace(/^https?:\/\/t\.me\//, ""))) return "Например: @username";
       return "";
     },
+    doterraId: function (v) {
+      return v && !/^\d+$/.test(v) ? "Укажите ID цифрами" : "";
+    },
+    birthDate: function (v, input) {
+      if (input.validity.badInput || (v && !/^\d{4}-\d{2}-\d{2}$/.test(v))) return "Укажите дату рождения";
+      if (v && v > localToday()) return "Дата рождения не может быть в будущем";
+      return "";
+    },
     address: function (v) {
       if (!v) return "Укажите адрес доставки";
       return "";
@@ -385,16 +400,23 @@
 
   var form = $("[data-order-form]");
 
+  function localToday() {
+    var now = new Date();
+    return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  }
+
   /* ---------------- данные покупателя ---------------- */
 
   function formFields() {
-    return $$("input, textarea", form).filter(function (node) { return node.name; });
+    return $$("input, textarea", form).filter(function (node) {
+      return node.name && node.type !== "checkbox" && node.name !== "doterraId" && node.name !== "birthDate";
+    });
   }
 
   function saveCustomer() {
     var data = {};
     formFields().forEach(function (node) {
-      if (node.type !== "checkbox") data[node.name] = node.value;   // согласие каждый раз заново
+      data[node.name] = node.value;
     });
     try { localStorage.setItem(FORM_KEY, JSON.stringify(data)); } catch (e) {}
   }
@@ -436,6 +458,8 @@
         email: (data.get("email") || "").trim(),
         phone: (data.get("phone") || "").trim(),
         telegram: normTelegram(data.get("telegram") || ""),
+        doterraId: (data.get("doterraId") || "").trim(),
+        birthDate: data.get("birthDate") || "",
         address: (data.get("address") || "").trim(),
         cdek: (data.get("cdek") || "").trim(),
         comment: (data.get("comment") || "").trim(),
@@ -471,12 +495,20 @@
     }
     if (!count()) return;
 
+    var order = payload();
+    if (window.CONFIG && window.CONFIG.ORDER_ENDPOINT && !accountFieldsSupported &&
+        (order.customer.doterraId || order.customer.birthDate)) {
+      formError.textContent = "Сохранение ID doTerra и даты рождения пока недоступно. Попробуйте обновить страницу.";
+      formError.hidden = false;
+      return;
+    }
+
     var btn = $("[data-submit]", form);
     var label = btn.innerHTML;
     btn.disabled = true;
     btn.textContent = "Отправляем…";
 
-    send(payload()).then(function (res) {
+    send(order).then(function (res) {
       cart = {};
       save();
       form.reset();
@@ -500,7 +532,7 @@
     var url = (window.CONFIG && window.CONFIG.ORDER_ENDPOINT) || "";
 
     if (!url) {                         // адрес ещё не прописан — работаем вхолостую
-      console.warn("CONFIG.ORDER_ENDPOINT пуст, заказ никуда не отправлен:", order);
+      console.warn("CONFIG.ORDER_ENDPOINT пуст, заказ никуда не отправлен");
       return Promise.resolve({ orderId: "без номера (тестовый режим)" });
     }
 
@@ -519,33 +551,53 @@
     });
   }
 
-  /* ---------------- цены из таблицы ---------------- */
+  /* ---------------- каталог из таблицы ---------------- */
 
   /**
-   * Цены живут на листе «Прайс» в Google-таблице. Страница сначала показывает
-   * цены из products.js, а через мгновение подставляет свежие из таблицы.
-   * Если таблица недоступна — остаются цены из кода, страница не ломается.
+   * Актуальные цены, склады и порядок берём из «Прайса». Пока ответ
+   * не получен, используем данные из products.js.
    */
-  function refreshPrices() {
+  function refreshCatalog() {
     var url = (window.CONFIG && window.CONFIG.ORDER_ENDPOINT) || "";
     if (!url) return;
 
-    fetch(url).then(function (r) {
+    fetch(url, { cache: "no-store" }).then(function (r) {
       return r.json();
     }).then(function (data) {
-      if (!data || !data.ok || !data.prices) return;
+      if (!data || !data.ok) return;
+      accountFieldsSupported = data.accountFields === true;
 
-      var changed = 0;
+      var changed = false;
       PRODUCTS.forEach(function (p) {
-        var price = Number(data.prices[p.id]);
+        var price = Number(data.prices && data.prices[p.id]);
         if (isFinite(price) && price > 0 && price !== p.price) {
           p.price = price;
-          changed++;
+          changed = true;
+        }
+        if (data.warehouses) {
+          var warehouse = data.warehouses[p.id] || "";
+          if (warehouse !== p.warehouse) {
+            p.warehouse = warehouse;
+            changed = true;
+          }
         }
       });
+      if (Array.isArray(data.productOrder)) {
+        var ranks = new Map(data.productOrder.map(function (id, index) { return [id, index]; }));
+        var fallbackRank = data.productOrder.length;
+        var sorted = PRODUCTS.slice().sort(function (a, b) {
+          var first = ranks.has(a.id) ? ranks.get(a.id) : fallbackRank;
+          var second = ranks.has(b.id) ? ranks.get(b.id) : fallbackRank;
+          return first - second;
+        });
+        if (sorted.some(function (p, index) { return p !== PRODUCTS[index]; })) {
+          PRODUCTS = sorted;
+          changed = true;
+        }
+      }
       if (changed) render();
     }).catch(function (err) {
-      console.warn("Цены из таблицы не получены, показываю цены из products.js:", err);
+      console.warn("Не удалось обновить каталог из таблицы:", err);
     });
   }
 
@@ -553,5 +605,5 @@
 
   loadCustomer();
   render();
-  refreshPrices();
+  refreshCatalog();
 })();
