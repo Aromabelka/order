@@ -153,7 +153,7 @@
         body.appendChild(desc);
       }
 
-      if (p.full || p.link) {
+      if (p.full) {
         var more = el("button", "link card__more", "Подробнее");
         more.type = "button";
         more.addEventListener("click", function () { openDetails(p.id); });
@@ -296,16 +296,6 @@
     var text = el("div", "modal__text");
     renderText(text, p.full);
     box.appendChild(text);
-
-    if (p.link) {
-      var a = document.createElement("a");
-      a.className = "modal__link";
-      a.href = p.link;
-      a.target = "_blank";
-      a.rel = "noopener noreferrer";
-      a.textContent = "Страница товара ↗";
-      box.appendChild(a);
-    }
 
     var foot = el("div", "modal__foot");
     if (qty) {
