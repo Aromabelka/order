@@ -6,7 +6,7 @@
 
 /** Меняется при каждой правке скрипта. Видно по адресу /exec — так проверяется,
  *  что развёрнута свежая версия, а не предыдущая. */
-var SCRIPT_VERSION = 17;
+var SCRIPT_VERSION = 18;
 
 /** Имя отправителя в письме с подтверждением. Адрес — тот аккаунт Google,
  *  из-под которого развёрнут скрипт: на него же придут ответы покупателей. */
@@ -25,7 +25,7 @@ var HEADERS_ORDERS = ['Дата', 'Номер заказа', 'ФИО', 'Почт
                       'Согласие на обработку данных'];
 var HEADERS_ACCOUNT = ['ID личного кабинета doTerra', 'Дата рождения'];
 var HEADERS_ITEMS  = ['Дата', 'Номер заказа', 'ФИО', 'Телеграм', 'Код товара', 'Товар',
-                      'Цена', 'Количество', 'Сумма', 'Адрес доставки'];
+                      'Цена', 'Количество', 'Сумма', 'Адрес доставки', 'Склад'];
 var COL_ITEM_ORDER    = 2;   // «Номер заказа» — по нему подтягивается всё из заказа
 var COL_ITEM_CUSTOMER = 3;   // «ФИО»            — формулой с листа «Заказы»
 var COL_ITEM_TELEGRAM = 4;   // «Телеграм»       — формулой с листа «Заказы»
@@ -90,7 +90,7 @@ function doPost(e) {
     items.forEach(function (i) {
       var row = items_.getLastRow() + 1;
       items_.getRange(row, 1, 1, HEADERS_ITEMS.length).setValues([[
-        now, orderId, '', '', i.id, '', i.price, i.qty, i.sum, ''
+        now, orderId, '', '', i.id, '', i.price, i.qty, i.sum, '', warehouseFormula(row)
       ]]);
       items_.getRange(row, COL_ITEM_NAME).setFormula(nameFormula(row));
       items_.getRange(row, COL_ITEM_CUSTOMER).setFormula(orderLookup(row, COL_ORDER_CUSTOMER));
@@ -373,6 +373,12 @@ function descriptionCell(cell) {
 function nameFormula(row) {
   return "=VLOOKUP(" + columnLetter(COL_ITEM_ID) + row +
          ";'" + SHEET_PRICES + "'!A:B;2;FALSE)";
+}
+
+/** Склад подтягивается из «Прайса» по коду товара. */
+function warehouseFormula(row) {
+  return "=IFNA(VLOOKUP(" + columnLetter(COL_ITEM_ID) + row +
+         ";'" + SHEET_PRICES + "'!A:D;4;FALSE);\"\")";
 }
 
 /**
